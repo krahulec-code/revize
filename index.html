@@ -1,0 +1,734 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Revize</title>
+<meta name="theme-color" content="#111316">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+:root{
+  --bg:#111316;--panel:#1A1D21;--panel2:#23272C;--line:rgba(255,255,255,.08);
+  --text:#F2F2F0;--muted:#8E949B;--amber:#FFC21A;--amber-d:#2B2410;
+  --ok:#5DD37A;--warn:#FFC21A;--bad:#FF5C5C;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+body.lock{overflow:hidden}
+.wrap{max-width:480px;margin:0 auto;padding:calc(16px + env(safe-area-inset-top)) 14px calc(96px + env(safe-area-inset-bottom))}
+header{display:flex;align-items:center;justify-content:space-between;margin:0 4px 16px}
+.brand{display:flex;align-items:center;gap:12px}
+.logo{width:42px;height:42px;border-radius:50%;background:var(--amber);display:flex;align-items:center;justify-content:center}
+.brand h1{font-size:19px;font-weight:700;margin:0;line-height:1.15}
+.brand p{font-size:12px;color:var(--muted);margin:0;letter-spacing:.3px}
+.iconbtn{width:42px;height:42px;border-radius:13px;border:1px solid var(--line);background:var(--panel);color:var(--text);display:flex;align-items:center;justify-content:center}
+.iconbtn svg{width:20px;height:20px}
+.iconbtn.hb{width:auto;padding:0 12px;gap:6px;font:inherit;font-size:14px;font-weight:600}
+
+.sum{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.sum button{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:12px 12px 10px;text-align:left;font:inherit;color:inherit;cursor:pointer;transition:background .15s,border-color .15s}
+.sum button.on{border-width:2px;padding:11px 11px 9px}
+.sum .bad.on{border-color:var(--bad);background:rgba(255,92,92,.12)} .sum .warn.on{border-color:var(--warn);background:rgba(255,194,26,.12)} .sum .ok.on{border-color:var(--ok);background:rgba(93,211,122,.12)}
+.sum.act button:not(.on){opacity:.5}
+.stavinfo{display:flex;justify-content:space-between;align-items:center;font-size:13px;color:var(--muted);margin:10px 4px 0}
+.stavinfo button{border:0;background:none;color:var(--amber);font:inherit;font-weight:600;padding:6px 0}
+.sum b{display:block;font-size:26px;font-weight:800;font-variant-numeric:tabular-nums;line-height:1}
+.sum small{font-size:11px;color:var(--muted)}
+.sum .bad b{color:var(--bad)} .sum .warn b{color:var(--warn)} .sum .ok b{color:var(--ok)}
+
+.filter{display:flex;gap:6px;overflow-x:auto;margin:14px 0 4px;padding-bottom:4px;scrollbar-width:none}
+.filter::-webkit-scrollbar{display:none}
+.filter button{flex:1 0 auto;height:46px;padding:0 12px;border-radius:999px;border:1px solid var(--line);background:var(--panel);color:var(--muted);font:inherit;font-size:16px;font-weight:700}
+#filter{flex-wrap:wrap;overflow:visible}
+@media (min-width:900px){
+  body{zoom:1.3}
+  .wrap{max-width:620px}
+  #filter button{height:52px;font-size:18px}
+}
+.filter button.on{background:var(--amber);border-color:var(--amber);color:#111316}
+
+.item{background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:14px 14px 12px 16px;margin-top:10px;position:relative;overflow:hidden}
+.item::before{content:"";position:absolute;left:0;top:0;bottom:0;width:5px;background:var(--c,var(--muted))}
+.item .top{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}
+.item h3{margin:0;font-size:16px;font-weight:700;line-height:1.25}
+.tag{display:inline-block;font-size:11px;color:var(--muted);margin-top:6px}
+.tag.z{color:var(--text)}
+.tag.z::before{content:"§ ";color:var(--amber);font-weight:700}
+.item .obj{font-size:12px;color:var(--muted);margin-top:3px}
+.badge{flex-shrink:0;font-size:12px;font-weight:700;border-radius:999px;padding:5px 10px;background:var(--bgc,var(--panel2));color:var(--c,var(--muted));white-space:nowrap}
+.meta{display:flex;gap:16px;margin-top:10px;font-size:13px;color:var(--muted);flex-wrap:wrap}
+.meta span b{color:var(--text);font-weight:600;font-variant-numeric:tabular-nums}
+.who{font-size:12px;color:var(--muted);margin-top:6px}
+.who a{color:var(--amber);text-decoration:none;word-break:break-all}
+.acts{display:flex;gap:6px;margin-top:12px}
+.acts button{flex:1;height:40px;border-radius:12px;border:1px solid var(--line);background:var(--panel2);color:var(--text);font:inherit;font-size:13px;font-weight:600;display:flex;align-items:center;justify-content:center;gap:6px}
+.acts button svg{width:16px;height:16px}
+.acts button.pri{background:var(--amber);border-color:var(--amber);color:#111316}
+
+.empty{text-align:center;color:var(--muted);font-size:14px;line-height:1.6;padding:40px 20px;background:var(--panel);border:1px dashed var(--line);border-radius:22px;margin-top:14px}
+.empty b{color:var(--text);display:block;font-size:17px;margin-bottom:6px}
+
+.fab{position:fixed;right:max(18px,calc(50% - 222px));bottom:calc(20px + env(safe-area-inset-bottom));height:56px;padding:0 22px 0 18px;border-radius:18px;border:0;background:var(--amber);color:#111316;font:inherit;font-size:16px;font-weight:700;display:flex;align-items:center;gap:8px;box-shadow:0 8px 24px rgba(0,0,0,.45)}
+.fab svg{width:22px;height:22px}
+
+.ov{position:fixed;inset:0;background:rgba(0,0,0,.6);display:none;align-items:flex-end;justify-content:center;z-index:10}
+.ov.show{display:flex}
+.sheet{background:var(--panel);width:100%;max-width:480px;border-radius:24px 24px 0 0;padding:8px 18px calc(20px + env(safe-area-inset-bottom));max-height:92vh;overflow-y:auto}
+.grab{width:40px;height:5px;border-radius:3px;background:var(--panel2);margin:4px auto 10px}
+.sheet h2{font-size:18px;margin:4px 0 6px}
+.f{margin-top:12px}
+.f label{display:block;font-size:13px;color:var(--muted);margin:0 2px 6px}
+.f input,.f select,.f textarea{width:100%;height:46px;border-radius:13px;border:1px solid var(--line);background:var(--bg);color:var(--text);font:inherit;font-size:16px;padding:0 12px}
+.ro{min-height:46px;border-radius:13px;border:1px dashed var(--line);color:var(--muted);font-size:16px;padding:12px;line-height:1.3}
+.f textarea{height:76px;padding:10px 12px;resize:vertical}
+.f input:focus,.f select:focus,.f textarea:focus{outline:2px solid var(--amber);outline-offset:1px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.f .hintx{font-size:11px;color:var(--muted);margin:6px 2px 0;line-height:1.45}
+.chk{display:flex;align-items:center;gap:10px;font-size:14px;margin-top:10px;color:var(--muted)}
+.chk input{width:22px;height:22px;accent-color:var(--amber)}
+.btns{display:flex;gap:8px;margin-top:18px}
+.btns button{flex:1;height:50px;border-radius:14px;border:1px solid var(--line);background:var(--panel2);color:var(--text);font:inherit;font-size:15px;font-weight:700}
+.btns button.pri{background:var(--amber);border-color:var(--amber);color:#111316}
+.btns button.del{flex:0 0 auto;padding:0 16px;color:var(--bad)}
+.list{margin-top:8px}
+.list .r{display:flex;align-items:center;gap:8px;margin-top:8px}
+.list .r input{flex:1;height:44px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--text);font:inherit;font-size:15px;padding:0 12px}
+.list .r button{width:44px;height:44px;border-radius:12px;border:1px solid var(--line);background:var(--panel2);color:var(--bad);font-size:20px}
+.small{font-size:12px;color:var(--muted);line-height:1.55;margin:14px 2px 0}
+.hist{margin-top:14px;font-size:13px;color:var(--muted)}
+.hist div{display:flex;justify-content:space-between;padding:7px 2px;border-top:1px solid var(--line)}
+.toast{position:fixed;left:50%;bottom:calc(90px + env(safe-area-inset-bottom));transform:translateX(-50%) translateY(20px);background:var(--text);color:#111316;font-weight:600;font-size:14px;padding:10px 16px;border-radius:12px;opacity:0;transition:.25s;pointer-events:none;z-index:20}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+.note{font-size:11px;color:var(--muted);margin:18px 6px 0;line-height:1.55}
+.filter.sub{margin-top:0;flex-wrap:wrap;overflow:visible}
+.filter.sub button{flex:0 0 auto}
+.filter.sub button{height:32px;font-size:13px;padding:0 12px}
+.unitrow{display:flex;align-items:center;gap:8px;margin-top:8px}
+.unitrow input{flex:1;height:44px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--text);font:inherit;font-size:15px;padding:0 12px;min-width:0}
+.unitrow select{width:92px;height:44px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--text);font:inherit;font-size:14px;padding:0 6px}
+.unitrow button{width:44px;height:44px;flex-shrink:0;border-radius:12px;border:1px solid var(--line);background:var(--panel2);color:var(--bad);font-size:20px}
+.objrow{display:flex;align-items:center;gap:10px;margin-top:8px;background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:10px 12px}
+.objrow div{flex:1}
+.objrow b{display:block;font-size:15px}
+.objrow small{font-size:12px;color:var(--muted)}
+.drg{margin-top:12px;font-weight:700;font-size:14px}
+.drg label,.dr label{display:flex;align-items:center;gap:10px;cursor:pointer}
+.dr{padding:5px 0 5px 30px;font-size:14px;color:var(--muted)}
+.drg input,.dr input{width:20px;height:20px;accent-color:var(--amber);flex-shrink:0}
+.objrow small a{color:var(--amber);text-decoration:none}
+.objrow button{height:38px;padding:0 14px;border-radius:11px;border:1px solid var(--line);background:var(--panel2);color:var(--text);font:inherit;font-size:13px;font-weight:600}
+.addrow{display:flex;gap:8px;margin-top:8px}
+.addrow input,.addrow select{height:44px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--text);font:inherit;font-size:15px;padding:0 10px;min-width:0}
+.addrow button{height:44px;padding:0 16px;border-radius:12px;border:0;background:var(--amber);color:#111316;font:inherit;font-weight:700;flex-shrink:0}
+.wide{width:100%;height:46px;border-radius:13px;border:1px solid var(--line);background:var(--panel2);color:var(--text);font:inherit;font-size:15px;font-weight:600}
+.tag.p2{color:var(--text)}
+.tag.p2::before{content:"! ";color:var(--amber);font-weight:700}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="brand">
+      <div class="logo"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#111316" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M8 3v4M16 3v4M8.5 13.5l2.5 2.5 4.5-5"/></svg></div>
+      <div><h1>Revize</h1><p>HLÍDÁNÍ TERMÍNŮ</p></div>
+    </div>
+    <div style="display:flex;gap:8px"><button class="iconbtn hb" id="dirBtn" aria-label="Adresář revizáků"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.3-5.5 6.5-5.5s5.7 1.9 6.5 5.5"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18.5 14.8c1.6.8 2.6 2.5 3 5.2"/></svg><span>Revizáci</span></button>
+    <button class="iconbtn" id="setBtn" aria-label="Nemovitosti a nastavení"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg></button></div>
+  </header>
+
+  <div class="sum">
+    <button class="bad" data-s="bad"><b id="nBad">0</b><small>po termínu</small></button>
+    <button class="warn" data-s="warn"><b id="nWarn">0</b><small>blíží se</small></button>
+    <button class="ok" data-s="ok"><b id="nOk">0</b><small>v pořádku</small></button>
+  </div>
+
+  <div class="stavinfo" id="stavinfo"></div>
+  <div class="filter" id="filter"></div>
+  <div class="filter sub" id="filter2"></div>
+  <div id="items"></div>
+  <p class="note">§ povinné: lhůtu přímo ukládá předpis. ! nutné v praxi: lhůta je v normě a pronajímatel ji potřebuje, aby doložil bezpečný stav domu (§ 2257 OZ) a měl krytí u pojišťovny. Doporučené: zákon ji nevyžaduje. Kdo co platí a zajišťuje uvnitř bytu, můžete upravit nájemní smlouvou. Interval jde u každé položky přepsat.</p>
+</div>
+
+<button class="fab" id="addBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>Přidat revizi</button>
+
+<div class="ov" id="ov"><div class="sheet" id="sheet"></div></div>
+<div class="toast" id="toast"></div>
+
+<script>
+const $ = id => document.getElementById(id);
+const KEY = 'revize-data';
+
+// p: 1 = povinné, 2 = nutné v praxi, 0 = doporučené; kde: d = dům, j = jednotka, x = obojí
+const TYPY = [
+  {t:'Kontrola domovního plynovodu', m:12, p:1, kde:'d', z:'NV 191/2022 Sb., vlastník domu'},
+  {t:'Revize domovního plynovodu', m:36, p:1, kde:'d', z:'NV 191/2022 Sb., vlastník domu'},
+  {t:'Revize elektroinstalace – společné prostory', m:60, p:2, kde:'d', z:'ČSN 33 1500'},
+  {t:'Revize hromosvodu', m:48, p:2, kde:'d', z:'ČSN EN 62305-3'},
+  {t:'Vizuální kontrola hromosvodu', m:24, p:2, kde:'d', z:'ČSN EN 62305-3'},
+  {t:'Hasicí přístroje', m:12, p:1, kde:'x', z:'vyhl. 246/2001 Sb.'},
+  {t:'Vnitřní hydranty', m:12, p:1, kde:'d', z:'vyhl. 246/2001 Sb.'},
+  {t:'Kontrola komína (spalinové cesty)', m:12, p:1, kde:'x', z:'vyhl. 34/2016 Sb.'},
+  {t:'Čištění komína – plyn', m:12, p:1, kde:'x', z:'vyhl. 34/2016 Sb.'},
+  {t:'Kontrola a čištění komína – kondenzační kotel', m:24, p:1, kde:'x', z:'vyhl. 34/2016 Sb.'},
+  {t:'Čištění komína – tuhá paliva, celoročně', m:4, p:1, kde:'x', z:'vyhl. 34/2016 Sb., 3× ročně'},
+  {t:'Čištění komína – tuhá paliva, sezónně', m:6, p:1, kde:'x', z:'vyhl. 34/2016 Sb., 2× ročně'},
+  {t:'Kontrola kotle na tuhá paliva', m:36, p:1, kde:'x', z:'zákon 201/2012 Sb.'},
+  {t:'Servis plynového kotle / karmy', m:12, p:2, kde:'j', z:'podle výrobce'},
+  {t:'Revize plynových spotřebičů v jednotce', m:12, p:0, kde:'j', z:'každý rok, jako u firem'},
+  {t:'Revize elektroinstalace bytu', m:60, p:0, kde:'j', z:'ČSN 33 1500, hodí se při změně nájemníka'},
+  {t:'Revize elektroinstalace nebytového prostoru', m:60, p:2, kde:'j', z:'ČSN 33 1500, lhůta podle prostředí'},
+  {t:'Revize plynové soustavy v jednotce', m:36, p:0, kde:'j', z:'rozvod od plynoměru ke spotřebičům, lhůta jako u firem'},
+  {t:'Výměna vodoměru (ověření)', m:60, p:1, kde:'x', z:'vyhl. 345/2002 Sb., mechanický 5 let, statický 8 let'},
+  {t:'Hlavní vodoměr', m:60, p:1, kde:'d', z:'vyměňuje vodárna, stačí hlídat'},
+  {t:'Výměna plynoměru (ověření)', m:120, p:1, kde:'x', z:'vyhl. 345/2002 Sb., vyměňuje distributor, stačí hlídat'},
+  {t:'Jiné', m:12, p:0, kde:'x', z:''}
+];
+const typInfo = t => TYPY.find(x => x.t === t);
+const PTXT = ['doporučené', 'povinné', 'nutné v praxi'];
+
+let D = {objekty:[], revize:[], technici:[], dopredu:60, ucet:'pronajembyty@gmail.com'};
+let ulozeno = null;
+try { ulozeno = localStorage.getItem(KEY); } catch(e) {}
+if (ulozeno) { try { Object.assign(D, JSON.parse(ulozeno)); } catch(e) {} }
+else {
+  const j = (nazev, typ) => ({id: Math.random().toString(36).slice(2, 10), nazev, typ});
+  D.objekty = [
+    {id:'praha', nazev:'Praha', jednotky:['2','3','4','5','6','7','8A','8B','9','10','11','12'].map(c => j('Byt ' + c, 'byt'))},
+    {id:'benesov', nazev:'Benešov', spolecne:false, jednotky:[j('Nebytový prostor 1','np'), j('Nebytový prostor 2','np'), j('Byt 1','byt'), j('Byt 2','byt')]},
+    {id:'dub', nazev:'Dub', jednotky:[]}
+  ];
+  const rev = (oid, jed, typ, nazev) => {
+    const t = TYPY.find(x => x.t === typ);
+    D.revize.push({id: Math.random().toString(36).slice(2, 10), objekt:oid, jednotka:jed, typ, nazev: nazev || typ, interval:t.m, posledni:'', kdo:'', tel:'', technik:'', misto:'', pozn:'', hist:[]});
+  };
+  D.objekty[0].jednotky.forEach(b => {
+    rev('praha', b.id, 'Revize plynových spotřebičů v jednotce', 'Revize plynových spotřebičů');
+    rev('praha', b.id, 'Revize plynové soustavy v jednotce', 'Revize plynové soustavy');
+    rev('praha', b.id, 'Kontrola komína (spalinové cesty)', 'Kontrola spalinové cesty');
+    rev('praha', b.id, 'Revize elektroinstalace bytu');
+    rev('praha', b.id, 'Výměna vodoměru (ověření)', 'Vodoměr');
+  });
+  rev('praha', '', 'Kontrola domovního plynovodu', 'Kontrola plynové soustavy');
+  rev('praha', '', 'Revize domovního plynovodu', 'Revize plynové soustavy');
+  rev('praha', '', 'Hasicí přístroje');
+  rev('praha', '', 'Revize elektroinstalace – společné prostory');
+  rev('praha', '', 'Hlavní vodoměr');
+  rev('praha', '', 'Výměna vodoměru (ověření)', 'Vodoměr – úklidová místnost');
+  D.objekty[1].jednotky.forEach(j => {
+    const np = j.typ === 'np';
+    rev('benesov', j.id, 'Revize plynových spotřebičů v jednotce', 'Revize plynových spotřebičů');
+    rev('benesov', j.id, 'Revize plynové soustavy v jednotce', 'Revize plynové soustavy');
+    rev('benesov', j.id, 'Kontrola komína (spalinové cesty)', 'Kontrola spalinové cesty');
+    if (np) rev('benesov', j.id, 'Hasicí přístroje');
+    rev('benesov', j.id, np ? 'Revize elektroinstalace nebytového prostoru' : 'Revize elektroinstalace bytu');
+    rev('benesov', j.id, 'Výměna vodoměru (ověření)', 'Vodoměr');
+    rev('benesov', j.id, 'Výměna plynoměru (ověření)', 'Plynoměr');
+  });
+  rev('dub', '', 'Kontrola komína (spalinové cesty)', 'Kontrola spalinové cesty');
+  rev('dub', '', 'Výměna vodoměru (ověření)', 'Vodoměr');
+}
+function migrace() {
+  D.technici = D.technici || [];
+  D.technici.forEach(t => { t.druhy = t.druhy || []; });
+  if (D.ucet === undefined) D.ucet = 'pronajembyty@gmail.com';
+  if (!(D.verze >= 2)) {
+    D.revize.forEach(r => { if (r.typ === 'Revize plynových spotřebičů v jednotce' && r.interval === 36) r.interval = 12; });
+    D.verze = 2;
+  }
+  if (!(D.verze >= 3)) {
+    const b = D.objekty.find(o => o.id === 'benesov');
+    if (b && !D.revize.some(r => r.objekt === b.id && !r.jednotka)) b.spolecne = false;
+    D.verze = 3;
+  }
+  D.objekty.forEach(o => { o.jednotky = o.jednotky || []; });
+  D.revize.forEach(r => { if (r.jednotka === undefined) r.jednotka = ''; if (r.technik === undefined) r.technik = ''; });
+}
+migrace();
+let filtr = 'vse', filtr2 = 'vse', filtrS = '';
+
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(D)); } catch(e) { toast('Nepodařilo se uložit'); } };
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const today = () => { const d = new Date(); d.setHours(0,0,0,0); return d; };
+const iso = d => d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0');
+const parse = s => { const [y,m,d] = s.split('-').map(Number); return new Date(y, m-1, d); };
+const cz = s => { if (!s) return '–'; const d = parse(s); return d.getDate() + '. ' + (d.getMonth()+1) + '. ' + d.getFullYear(); };
+function addMonths(s, n) {
+  const d = parse(s), day = d.getDate();
+  d.setDate(1); d.setMonth(d.getMonth() + n);
+  const last = new Date(d.getFullYear(), d.getMonth()+1, 0).getDate();
+  d.setDate(Math.min(day, last));
+  return iso(d);
+}
+const pl = (n, a, b, c) => n === 1 ? a : (n >= 2 && n <= 4 ? b : c);
+function intervalTxt(m) {
+  if (m % 12 === 0) { const r = m/12; return r === 1 ? 'každý rok' : 'každé ' + r + ' ' + pl(r,'rok','roky','let'); }
+  return 'každé ' + m + ' ' + pl(m,'měsíc','měsíce','měsíců');
+}
+function stav(r) {
+  if (!r.posledni) return {k:'unk', due:null, days:null};
+  const due = addMonths(r.posledni, r.interval);
+  const days = Math.round((parse(due) - today()) / 86400000);
+  return {k: days < 0 ? 'bad' : days <= D.dopredu ? 'warn' : 'ok', due, days};
+}
+function zaKolik(days) {
+  if (days === 0) return 'dnes';
+  const a = Math.abs(days);
+  let t;
+  if (a < 60) t = a + ' ' + pl(a,'den','dny','dní');
+  else { const m = Math.round(a / 30.44); t = m + ' ' + pl(m,'měsíc','měsíce','měsíců'); }
+  return days > 0 ? 'za ' + t : t + ' po termínu';
+}
+const COL = {bad:'#FF5C5C', warn:'#FFC21A', ok:'#5DD37A', unk:'#8E949B'};
+const BG = {bad:'rgba(255,92,92,.15)', warn:'rgba(255,194,26,.14)', ok:'rgba(93,211,122,.14)', unk:'#23272C'};
+const obj = id => D.objekty.find(o => o.id === id);
+const objName = id => (obj(id) || {}).nazev || 'Bez nemovitosti';
+function jedName(oid, jid) {
+  if (!jid) { const o = obj(oid); return o && o.jednotky.length ? 'společné prostory' : 'celý dům'; }
+  const o = obj(oid), j = o && o.jednotky.find(x => x.id === jid);
+  return j ? j.nazev : 'smazaná jednotka';
+}
+const misto = r => objName(r.objekt) + ' · ' + jedName(r.objekt, r.jednotka);
+const tech = id => D.technici.find(t => t.id === id);
+function kontakt(r) {
+  const t = tech(r.technik);
+  if (t) return {jmeno: t.jmeno + (t.firma ? ' (' + t.firma + ')' : ''), tel: t.tel, email: t.email, adresa: t.adresa};
+  return {jmeno: r.kdo || '', tel: r.tel || '', email: '', adresa: ''};
+}
+function techOptions(cur, sNovym, typ) {
+  const list = D.technici.filter(t => !typ || (t.druhy || []).includes(typ) || t.id === cur)
+    .sort((a, b) => a.jmeno.localeCompare(b.jmeno, 'cs'));
+  const nikdo = typ && !list.some(t => t.id !== cur);
+  return `<option value="">Nevybráno</option>` +
+    list.map(t => `<option value="${t.id}" ${t.id===cur?'selected':''}>${esc(t.jmeno)}${t.firma ? ' · ' + esc(t.firma) : ''}</option>`).join('') +
+    (nikdo ? `<option disabled>Na tento druh nikdo přiřazený není</option>` : '') +
+    (sNovym ? `<option value="+">+ Přidat nového revizáka</option>` : '');
+}
+function skupina(t) {
+  if (/vodoměr|plynoměr/i.test(t)) return 'Měřidla';
+  if (/komín|spalin|tuhá paliva/i.test(t)) return 'Komíny a kotle na tuhá paliva';
+  if (/plyn|karm/i.test(t)) return 'Plyn';
+  if (/elektro|hromosvod/i.test(t)) return 'Elektro a hromosvod';
+  if (/hasic|hydrant/i.test(t)) return 'Požární';
+  return 'Ostatní';
+}
+const SKUPINY = ['Plyn', 'Komíny a kotle na tuhá paliva', 'Elektro a hromosvod', 'Požární', 'Měřidla', 'Ostatní'];
+const druhySkupiny = t => SKUPINY.filter(g => (t.druhy || []).some(d => skupina(d) === g));
+function druhyForm(p, t) {
+  return SKUPINY.map(g => {
+    const items = TYPY.map((x, i) => ({x, i})).filter(o => skupina(o.x.t) === g);
+    const all = items.every(o => (t.druhy || []).includes(o.x.t));
+    return `<div class="drg"><label><input type="checkbox" data-g="${g}" ${all ? 'checked' : ''}>${g}</label></div>` +
+      items.map(o => `<div class="dr"><label><input type="checkbox" data-d="${o.i}" data-gg="${g}" ${(t.druhy || []).includes(o.x.t) ? 'checked' : ''}>${esc(o.x.t)}</label></div>`).join('');
+  }).join('');
+}
+function druhyBind(p) {
+  const box = $(p + 'D');
+  box.querySelectorAll('[data-g]').forEach(c => c.onchange = () => box.querySelectorAll(`[data-gg="${c.dataset.g}"]`).forEach(x => x.checked = c.checked));
+  box.querySelectorAll('[data-gg]').forEach(c => c.onchange = () => {
+    const g = c.dataset.gg, items = [...box.querySelectorAll(`[data-gg="${g}"]`)];
+    box.querySelector(`[data-g="${g}"]`).checked = items.every(x => x.checked);
+  });
+}
+const telLink = t => t ? '<a href="tel:' + esc(t.replace(/\s/g,'')) + '">' + esc(t) + '</a>' : '';
+const TFORM = (p, t) => `
+    <div class="f"><label>Jméno</label><input id="${p}J" value="${esc(t.jmeno)}" placeholder="Jan Novák"></div>
+    <div class="f"><label>Firma (nepovinné)</label><input id="${p}F" value="${esc(t.firma)}"></div>
+    <div class="two">
+      <div class="f"><label>Telefon</label><input id="${p}T" type="tel" value="${esc(t.tel)}"></div>
+      <div class="f"><label>E-mail</label><input id="${p}E" type="email" value="${esc(t.email)}"></div>
+    </div>
+    <div class="f"><label>Adresa</label><input id="${p}A" value="${esc(t.adresa)}" placeholder="ulice, město"></div>
+    ${p === 't' ? `<div class="f"><label>Jaké revize dělá</label><p class="hintx" style="margin-top:0">U revize se v nabídce ukážou jen revizáci s tímto druhem.</p><div id="${p}D">${druhyForm(p, t)}</div></div>` : ''}`;
+const tPrazdny = () => ({id:'', jmeno:'', firma:'', tel:'', email:'', adresa:'', obor:'', druhy:[]});
+function tCti(p, t) {
+  Object.assign(t, {jmeno:$(p+'J').value.trim(), firma:$(p+'F').value.trim(), tel:$(p+'T').value.trim(), email:$(p+'E').value.trim(), adresa:$(p+'A').value.trim()});
+  if ($(p+'D')) t.druhy = [...$(p+'D').querySelectorAll('[data-d]:checked')].map(i => TYPY[i.dataset.d].t);
+  return t;
+}
+
+const IC = {
+  ok: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>',
+  cal: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M8 3v4M16 3v4M4 10h16"/></svg>',
+  ed: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg>'
+};
+
+function chips(el, list, cur, set) {
+  el.innerHTML = list.map(o => `<button data-f="${o.id}" class="${o.id===cur?'on':''}">${esc(o.nazev)}</button>`).join('');
+  el.querySelectorAll('button').forEach(b => b.onclick = () => { set(b.dataset.f); render(); });
+}
+
+function render() {
+  if (!D.objekty.some(o => o.id === filtr)) filtr = 'vse';
+  if (D.objekty.length === 1) filtr = D.objekty[0].id;
+  const o = obj(filtr);
+  if (!o || !(filtr2 === 'vse' || filtr2 === 'dum' || o.jednotky.some(j => j.id === filtr2))) filtr2 = 'vse';
+  if (D.objekty.length > 1) chips($('filter'), [{id:'vse', nazev:'Vše'}, ...D.objekty], filtr, v => { filtr = v; filtr2 = 'vse'; });
+  else $('filter').innerHTML = '';
+  const oo = obj(filtr);
+  if (oo && oo.jednotky.length) chips($('filter2'), [{id:'vse', nazev:'Vše'}, ...(oo.spolecne === false ? [] : [{id:'dum', nazev:'Společné prostory'}]), ...oo.jednotky], filtr2, v => { filtr2 = v; });
+  else $('filter2').innerHTML = '';
+
+  const vis = D.revize.filter(r => (filtr === 'vse' || r.objekt === filtr) &&
+    (filtr2 === 'vse' || (filtr2 === 'dum' ? !r.jednotka : r.jednotka === filtr2)));
+  const all = vis.map(r => ({r, s:stav(r)}));
+  $('nBad').textContent = all.filter(x => x.s.k === 'bad').length;
+  $('nWarn').textContent = all.filter(x => x.s.k === 'warn' || x.s.k === 'unk').length;
+  $('nOk').textContent = all.filter(x => x.s.k === 'ok').length;
+  document.querySelectorAll('.sum button').forEach(b => b.classList.toggle('on', b.dataset.s === filtrS));
+  document.querySelector('.sum').classList.toggle('act', !!filtrS);
+  const SN = {bad:'po termínu', warn:'blíží se nebo bez data', ok:'v pořádku'};
+  $('stavinfo').innerHTML = filtrS ? `<span>Zobrazeno jen: ${SN[filtrS]}</span><button id="sZr">Zobrazit vše</button>` : '';
+  if (filtrS) $('sZr').onclick = () => { filtrS = ''; render(); };
+  if (filtrS) for (let i = all.length - 1; i >= 0; i--) { const k = all[i].s.k; if (!(k === filtrS || (filtrS === 'warn' && k === 'unk'))) all.splice(i, 1); }
+  all.sort((a, b) => (a.s.days ?? -99999) - (b.s.days ?? -99999));
+
+  if (!D.objekty.length) {
+    $('items').innerHTML = `<div class="empty"><b>Začni nemovitostí</b>Přidej dům a jeho byty a nebytové prostory.<div class="btns"><button class="pri" id="e1">Přidat nemovitost</button></div></div>`;
+    $('e1').onclick = openNastaveni; return;
+  }
+  if (!all.length && filtrS) {
+    $('items').innerHTML = `<div class="empty"><b>Nic takového tu není</b>V tomhle výběru nejsou žádné revize s tímhle stavem.</div>`;
+    return;
+  }
+  if (!all.length) {
+    $('items').innerHTML = `<div class="empty"><b>Tady zatím nic není</b>Přidej revizi. U revizí, které se týkají každého bytu, můžeš vybrat „všechny byty“ a aplikace je založí najednou.</div>`;
+    return;
+  }
+  $('items').innerHTML = all.map(({r, s}) => {
+    const ti = typInfo(r.typ);
+    const tag = ti && ti.t !== 'Jiné' ? `<div class="tag ${ti.p===1?'z':ti.p===2?'p2':''}">${PTXT[ti.p]}${ti.z ? ' · ' + esc(ti.z) : ''}</div>` : '';
+    return `
+    <div class="item" style="--c:${COL[s.k]};--bgc:${BG[s.k]}">
+      <div class="top">
+        <div><h3>${esc(r.nazev)}</h3><div class="obj">${esc(misto(r))}${r.misto ? ' · ' + esc(r.misto) : ''}</div>${tag}</div>
+        <div class="badge">${s.k === 'unk' ? 'doplň datum' : zaKolik(s.days)}</div>
+      </div>
+      <div class="meta">
+        <span>Příští <b>${s.due ? cz(s.due) : '–'}</b></span>
+        <span>Poslední <b>${cz(r.posledni)}</b></span>
+        <span>${intervalTxt(r.interval)}</span>
+      </div>
+      ${(k => k.jmeno || k.tel ? `<div class="who">${esc(k.jmeno)}${k.tel ? ' · ' + telLink(k.tel) : ''}${k.email ? ' · <a href="mailto:' + esc(k.email) + '">' + esc(k.email) + '</a>' : ''}</div>` : '')(kontakt(r))}
+      <div class="acts">
+        <button class="pri" data-a="done" data-id="${r.id}">${IC.ok}Hotovo</button>
+        <button data-a="cal" data-id="${r.id}" ${s.due ? '' : 'disabled style="opacity:.4"'}>${IC.cal}Do kalendáře</button>
+        <button data-a="ed" data-id="${r.id}" aria-label="Upravit" style="flex:0 0 44px">${IC.ed}</button>
+      </div>
+    </div>`;
+  }).join('');
+  $('items').querySelectorAll('[data-a]').forEach(b => b.onclick = () => {
+    const r = D.revize.find(x => x.id === b.dataset.id);
+    if (b.dataset.a === 'done') openHotovo(r);
+    else if (b.dataset.a === 'cal') kalendar(r);
+    else openRevize(r);
+  });
+}
+
+function sheet(html) {
+  $('sheet').innerHTML = '<div class="grab"></div>' + html;
+  $('ov').classList.add('show'); document.body.classList.add('lock');
+  $('sheet').scrollTop = 0;
+}
+function zavri() { $('ov').classList.remove('show'); document.body.classList.remove('lock'); }
+$('ov').onclick = e => { if (e.target === $('ov')) { zavri(); render(); } };
+function toast(t) { const el = $('toast'); el.textContent = t; el.classList.add('show'); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove('show'), 2400); }
+
+function kdeOptions(oid, cur, nova) {
+  const o = obj(oid); if (!o) return '';
+  const byty = o.jednotky.filter(j => j.typ === 'byt'), np = o.jednotky.filter(j => j.typ === 'np');
+  let h = o.spolecne === false && o.jednotky.length ? '' : `<option value="" ${!cur?'selected':''}>Společné prostory / celý dům</option>`;
+  if (nova && o.jednotky.length > 1) {
+    if (byty.length > 1) h += `<option value="*byt">Všechny byty (${byty.length})</option>`;
+    if (np.length > 1) h += `<option value="*np">Všechny nebytové prostory (${np.length})</option>`;
+    if (byty.length && np.length) h += `<option value="*vse">Všechny jednotky (${o.jednotky.length})</option>`;
+  }
+  h += o.jednotky.map(j => `<option value="${j.id}" ${j.id===cur?'selected':''}>${esc(j.nazev)}</option>`).join('');
+  return h;
+}
+
+function openRevize(r) {
+  if (!D.objekty.length) { openNastaveni(); return; }
+  const nova = !r;
+  const defObj = filtr !== 'vse' ? filtr : D.objekty[0].id;
+  const defJed = nova && filtr2 !== 'vse' && filtr2 !== 'dum' ? filtr2 : '';
+  r = r || {id:'', objekt:defObj, jednotka:defJed, typ:TYPY[0].t, nazev:TYPY[0].t, interval:TYPY[0].m, posledni:'', technik:'', misto:'', pozn:'', hist:[]};
+  sheet(`
+    <h2>${nova ? 'Nová revize' : 'Upravit revizi'}</h2>
+    <div class="two">
+      <div class="f"><label>Nemovitost</label>${nova ? `<select id="fO">${D.objekty.map(o => `<option value="${o.id}" ${o.id===r.objekt?'selected':''}>${esc(o.nazev)}</option>`).join('')}</select>` : `<div class="ro">${esc(objName(r.objekt))}</div><input type="hidden" id="fO" value="${r.objekt}">`}</div>
+      <div class="f"><label>Kde</label>${nova ? `<select id="fJ">${kdeOptions(r.objekt, r.jednotka, nova)}</select>` : `<div class="ro">${esc(jedName(r.objekt, r.jednotka))}</div><input type="hidden" id="fJ" value="${r.jednotka}">`}</div>
+    </div>
+    <div class="f"><label>Druh</label>${nova ? `<select id="fT">${TYPY.map(t => `<option ${t.t===r.typ?'selected':''}>${esc(t.t)}</option>`).join('')}</select>` : `<div class="ro">${esc(r.typ)}</div><input type="hidden" id="fT" value="${esc(r.typ)}">`}<p class="hintx" id="fTi"></p></div>
+    <div class="f"><label>Název</label>${nova ? `<input id="fN" value="${esc(r.nazev)}">` : `<div class="ro">${esc(r.nazev)}</div><input type="hidden" id="fN" value="${esc(r.nazev)}">`}</div>
+    <div class="two">
+      <div class="f"><label>Poslední provedena</label><input type="date" id="fP" value="${r.posledni}"></div>
+      <div class="f"><label>Interval (měsíce)</label><input type="number" id="fI" min="1" max="240" inputmode="numeric" value="${r.interval}"></div>
+    </div>
+    <div class="f"><label>Upřesnění (nepovinné)</label><input id="fM" value="${esc(r.misto)}" placeholder="např. kotel Junkers v kuchyni"></div>
+    <div class="f"><label>Revizák</label><select id="fK">${techOptions(r.technik, true, r.typ)}</select>
+      ${!r.technik && r.kdo ? `<p class="hintx">Dřív zapsáno: ${esc(r.kdo)} ${esc(r.tel || '')}</p>` : ''}</div>
+    <div id="fNovy" style="display:none;border-left:3px solid var(--amber);padding-left:12px;margin-top:6px">${TFORM('n', tPrazdny())}</div>
+    <div class="f"><label>Poznámka</label><textarea id="fZ">${esc(r.pozn)}</textarea></div>
+    ${r.hist && r.hist.length ? '<div class="hist"><b style="color:var(--text)">Historie</b>' + r.hist.slice().reverse().map(h => `<div><span>${cz(h.d)}</span><span>${esc((tech(h.technik) || {}).jmeno || h.kdo || '')}</span></div>`).join('') + '</div>' : ''}
+    <div class="btns">${nova ? '' : '<button class="del" id="fDel">Smazat</button>'}<button id="fC">Zrušit</button><button class="pri" id="fS">Uložit</button></div>
+  `);
+  const ti = () => {
+    const t = typInfo($('fT').value), kde = $('fJ').value;
+    let h = t && t.z ? PTXT[t.p][0].toUpperCase() + PTXT[t.p].slice(1) + ': ' + t.z : '';
+    if (t && t.kde === 'd' && kde) h += '. Tahle revize se obvykle dělá pro společné prostory celého domu.';
+    if (t && t.kde === 'j' && !kde) h += '. Tahle revize se obvykle dělá v jednotlivých bytech.';
+    $('fTi').textContent = h;
+  };
+  ti();
+  if (nova) $('fO').onchange = () => { $('fJ').innerHTML = kdeOptions($('fO').value, '', nova); ti(); };
+  if (nova) $('fJ').onchange = ti;
+  $('fK').onchange = () => { $('fNovy').style.display = $('fK').value === '+' ? 'block' : 'none'; if ($('fK').value === '+') $('nJ').focus(); };
+  if (nova) $('fT').onchange = () => {
+    const t = typInfo($('fT').value);
+    if (!$('fN').value || TYPY.some(x => x.t === $('fN').value)) $('fN').value = t.t === 'Jiné' ? '' : t.t;
+    $('fI').value = t.m;
+    $('fK').innerHTML = techOptions('', true, t.t); $('fNovy').style.display = 'none';
+    if (nova) {
+      const o = obj($('fO').value);
+      if (t.kde === 'd') { if ([...$('fJ').options].some(x => x.value === '')) $('fJ').value = ''; }
+      else if (t.kde === 'j' && !$('fJ').value && o.jednotky.length > 1) {
+        const hasByt = o.jednotky.filter(j => j.typ === 'byt').length > 1;
+        if (t.t.includes('nebytov')) { if ([...$('fJ').options].some(x => x.value === '*np')) $('fJ').value = '*np'; }
+        else if (hasByt) $('fJ').value = '*byt';
+      }
+    }
+    ti();
+  };
+  $('fC').onclick = zavri;
+  if (!nova) $('fDel').onclick = () => {
+    if (!confirm('Smazat revizi „' + r.nazev + '“ (' + misto(r) + ')?')) return;
+    D.revize = D.revize.filter(x => x.id !== r.id); save(); zavri(); render(); toast('Smazáno');
+  };
+  $('fS').onclick = () => {
+    const n = $('fN').value.trim(), i = parseInt($('fI').value, 10);
+    if (!n) { $('fN').focus(); toast('Doplň název'); return; }
+    if (!(i >= 1)) { $('fI').focus(); toast('Interval musí být aspoň 1 měsíc'); return; }
+    let technik = $('fK').value;
+    if (technik === '+') {
+      const t = tCti('n', tPrazdny());
+      if (!t.jmeno) { $('nJ').focus(); toast('Doplň jméno revizáka'); return; }
+      t.id = uid(); t.druhy = [$('fT').value]; D.technici.push(t); technik = t.id;
+    }
+    const base = {objekt:$('fO').value, typ:$('fT').value, nazev:n, interval:i, posledni:$('fP').value, misto:$('fM').value.trim(), technik, pozn:$('fZ').value.trim()};
+    const kde = $('fJ').value;
+    if (!nova) { Object.assign(r, base, {jednotka:kde}); save(); zavri(); render(); toast('Uloženo'); return; }
+    let jed = [kde];
+    if (kde.startsWith('*')) {
+      const o = obj(base.objekt), typ = kde.slice(1);
+      jed = o.jednotky.filter(j => typ === 'vse' || j.typ === typ).map(j => j.id);
+    }
+    jed.forEach(j => D.revize.push(Object.assign({id:uid(), jednotka:j, hist:[]}, base)));
+    save(); zavri(); render();
+    toast(jed.length > 1 ? 'Přidáno do ' + jed.length + ' jednotek' : 'Uloženo');
+  };
+}
+
+function openHotovo(r) {
+  const o = obj(r.objekt);
+  const stejne = D.revize.filter(x => x.id !== r.id && x.objekt === r.objekt && x.typ === r.typ && x.nazev === r.nazev);
+  sheet(`
+    <h2>${esc(r.nazev)}</h2>
+    <p class="small" style="margin-top:0">${esc(misto(r))}</p>
+    <div class="f"><label>Kdy byla provedena</label><input type="date" id="hD" value="${iso(today())}"></div>
+    <div class="f"><label>Kdo ji dělal</label><select id="hK">${techOptions(r.technik, false, r.typ)}</select></div>
+    ${stejne.length ? `<label class="chk"><input type="checkbox" id="hAll">Udělaná i v ostatních jednotkách (${stejne.length}) se stejnou revizí</label>` : ''}
+    <label class="chk"><input type="checkbox" id="hCal" checked>Hned přidat další termín do kalendáře</label>
+    <div class="btns"><button id="hC">Zrušit</button><button class="pri" id="hS">Uložit</button></div>
+  `);
+  $('hC').onclick = zavri;
+  $('hS').onclick = () => {
+    const d = $('hD').value, k = $('hK').value;
+    if (!d) { toast('Vyber datum'); return; }
+    const list = [r, ...($('hAll') && $('hAll').checked ? stejne : [])];
+    list.forEach(x => { x.hist = x.hist || []; x.hist.push({d, technik:k}); x.posledni = d; x.technik = k; });
+    save(); zavri(); render();
+    toast((list.length > 1 ? list.length + '× zapsáno, další' : 'Další') + ' termín ' + cz(addMonths(d, r.interval)));
+    if ($('hCal').checked) kalendar(r, list.length);
+  };
+}
+
+const ANDROID = /Android/i.test(navigator.userAgent);
+let jdi = u => { location.href = u; };
+function kalendar(r, kolik) {
+  const s = stav(r);
+  if (!s.due) return;
+  let d = parse(addMonths(s.due, -1));
+  if (d < today()) d = today();
+  const d2 = new Date(d); d2.setDate(d2.getDate() + 1);
+  const f = x => iso(x).replace(/-/g, '');
+  const kde = kolik > 1 ? objName(r.objekt) + ' (' + kolik + ' jednotek)' : misto(r);
+  const text = 'Objednat: ' + r.nazev + ' – ' + kde;
+  const k = kontakt(r);
+  const det = 'Termín: ' + cz(s.due) + (k.jmeno ? '\nRevizák: ' + k.jmeno : '') + (k.tel ? '\nTel: ' + k.tel : '') + (k.email ? '\nE-mail: ' + k.email : '') + (k.adresa ? '\nAdresa: ' + k.adresa : '') + (r.pozn ? '\n' + r.pozn : '');
+  const web = 'https://calendar.google.com/calendar/render?action=TEMPLATE&text=' + encodeURIComponent(text) + '&dates=' + f(d) + '/' + f(d2) + '&details=' + encodeURIComponent(det) + (D.ucet ? '&authuser=' + encodeURIComponent(D.ucet) : '');
+  if (ANDROID) {
+    const utc = x => Date.UTC(x.getFullYear(), x.getMonth(), x.getDate());
+    jdi('intent:#Intent;action=android.intent.action.INSERT;type=vnd.android.cursor.item/event;package=com.google.android.calendar' +
+      ';S.title=' + encodeURIComponent(text) + ';S.description=' + encodeURIComponent(det) +
+      ';l.beginTime=' + utc(d) + ';l.endTime=' + utc(d2) + ';B.allDay=true' +
+      ';S.browser_fallback_url=' + encodeURIComponent(web) + ';end');
+  } else window.open(web, '_blank');
+}
+
+function openNastaveni() {
+  const rows = D.objekty.map(o => {
+    const b = o.jednotky.filter(j => j.typ === 'byt').length, n = o.jednotky.filter(j => j.typ === 'np').length;
+    const t = [b ? b + ' ' + pl(b,'byt','byty','bytů') : '', n ? n + ' ' + pl(n,'nebytový prostor','nebytové prostory','nebytových prostor') : ''].filter(Boolean).join(', ') || 'bez jednotek';
+    return `<div class="objrow"><div><b>${esc(o.nazev)}</b><small>${t}</small></div><button data-o="${o.id}">Upravit</button></div>`;
+  }).join('');
+  sheet(`
+    <h2>Nemovitosti</h2>
+    ${rows}
+    <div class="addrow"><input id="oN" placeholder="např. Praha" style="flex:1"><button id="oA">Přidat</button></div>
+    <button class="wide" id="oDir" style="margin-top:14px">Adresář revizáků (${D.technici.length})</button>
+    <div class="f"><label>Google účet pro kalendář</label><input type="email" id="oU" value="${esc(D.ucet)}" placeholder="např. pronajembyty@gmail.com">
+      <p class="hintx">Do kalendáře tohoto účtu se ukládají termíny. Na Androidu se termíny otevírají v aplikaci Google Kalendář. Účet musí být přidaný v telefonu (Nastavení, Účty, Přidat účet, Google) a ve formuláři události ho vybereš v poli s kalendářem.</p>
+      <div class="two" style="margin-top:8px"><a class="wide" id="oLog" target="_blank" style="display:flex;align-items:center;justify-content:center;text-decoration:none" href="#">Přihlásit účet</a><a class="wide" id="oCal" target="_blank" style="display:flex;align-items:center;justify-content:center;text-decoration:none" href="#">Otevřít kalendář</a></div></div>
+    <div class="f"><label>Upozornit kolik dní předem</label><input type="number" id="oDop" min="7" max="365" inputmode="numeric" value="${D.dopredu}"></div>
+    <div class="f"><label>Záloha a přenos do jiného telefonu</label>
+      <div class="two"><button id="oEx" class="wide">Uložit zálohu</button><button id="oIm" class="wide">Načíst zálohu</button></div>
+      <input type="file" id="oFile" accept="application/json,.json" style="display:none">
+      <p class="hintx">Data jsou jen v tomhle telefonu. Záloha je soubor, který pošleš do jiného telefonu a tam ho načteš. Načtení přepíše, co v telefonu je.</p>
+    </div>
+    <div class="btns"><button class="pri" id="oS">Hotovo</button></div>
+    <p class="small" style="text-align:center">Verze 25</p>
+  `);
+  $('sheet').querySelectorAll('[data-o]').forEach(b => b.onclick = () => openObjekt(obj(b.dataset.o)));
+  $('oDir').onclick = openAdresar;
+  $('oA').onclick = () => {
+    const n = $('oN').value.trim(); if (!n) { $('oN').focus(); return; }
+    const o = {id:uid(), nazev:n, jednotky:[]}; D.objekty.push(o); save(); openObjekt(o);
+  };
+  $('oN').onkeydown = e => { if (e.key === 'Enter') $('oA').click(); };
+  const calWeb = () => 'https://calendar.google.com/calendar/r' + (D.ucet ? '?authuser=' + encodeURIComponent(D.ucet) : '');
+  const calHref = () => ANDROID ? 'intent:#Intent;action=android.intent.action.MAIN;category=android.intent.category.LAUNCHER;package=com.google.android.calendar;S.browser_fallback_url=' + encodeURIComponent(calWeb()) + ';end' : calWeb();
+  const logHref = () => 'https://accounts.google.com/AccountChooser?continue=' + encodeURIComponent(calWeb()) + (D.ucet ? '&Email=' + encodeURIComponent(D.ucet) : '');
+  const odkazy = () => { $('oCal').href = calHref(); $('oLog').href = logHref(); };
+  odkazy();
+  $('oU').oninput = () => { D.ucet = $('oU').value.trim(); save(); odkazy(); };
+  $('oDop').oninput = () => { const v = parseInt($('oDop').value, 10); if (v >= 1) { D.dopredu = v; save(); } };
+  $('oEx').onclick = () => {
+    const b = new Blob([JSON.stringify(D, null, 1)], {type:'application/json'});
+    const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'revize-zaloha-' + iso(today()) + '.json'; a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  };
+  $('oIm').onclick = () => $('oFile').click();
+  $('oFile').onchange = () => {
+    const f = $('oFile').files[0]; if (!f) return;
+    f.text().then(t => {
+      const x = JSON.parse(t);
+      if (!Array.isArray(x.objekty) || !Array.isArray(x.revize)) throw 0;
+      if (!confirm('Načíst zálohu? ' + x.objekty.length + ' nemovitostí, ' + x.revize.length + ' revizí. Současná data se přepíšou.')) return;
+      D = Object.assign({objekty:[], revize:[], technici:[], dopredu:60, ucet:'pronajembyty@gmail.com'}, x);
+      migrace();
+      save(); zavri(); render(); toast('Záloha načtena');
+    }).catch(() => toast('Tohle není záloha z aplikace Revize'));
+  };
+  $('oS').onclick = () => { zavri(); render(); };
+}
+
+function openObjekt(o) {
+  const urow = j => `<div class="unitrow"><input data-j="${j.id}" value="${esc(j.nazev)}"><select data-t="${j.id}"><option value="byt" ${j.typ==='byt'?'selected':''}>byt</option><option value="np" ${j.typ==='np'?'selected':''}>nebyt.</option></select><button data-x="${j.id}" aria-label="Smazat">×</button></div>`;
+  sheet(`
+    <h2>Upravit nemovitost</h2>
+    <div class="f"><label>Název</label><input id="pN" value="${esc(o.nazev)}"></div>
+    <label class="chk"><input type="checkbox" id="pSp" ${o.spolecne === false ? '' : 'checked'}>Má společné prostory</label>
+    <div class="f"><label>Byty a nebytové prostory</label><div id="pL">${o.jednotky.map(urow).join('') || '<p class="hintx">Zatím žádné.</p>'}</div></div>
+    <div class="f"><label>Přidat jednotky</label>
+      <div class="addrow"><input type="number" id="pK" min="1" max="99" value="1" inputmode="numeric" style="width:70px"><select id="pT" style="flex:1"><option value="byt">byt</option><option value="np">nebytový prostor</option></select><button id="pA">Přidat</button></div>
+      <p class="hintx">Pojmenují se Byt 1, Byt 2… nebo NP 1, NP 2… Názvy pak můžeš přepsat třeba na čísla bytů.</p>
+    </div>
+    <div class="btns"><button class="del" id="pDel">Smazat</button><button class="pri" id="pS">Hotovo</button></div>
+  `);
+  const bind = () => {
+    $('pL').querySelectorAll('[data-j]').forEach(i => i.oninput = () => { o.jednotky.find(j => j.id === i.dataset.j).nazev = i.value; save(); });
+    $('pL').querySelectorAll('[data-t]').forEach(s => s.onchange = () => { o.jednotky.find(j => j.id === s.dataset.t).typ = s.value; save(); });
+    $('pL').querySelectorAll('[data-x]').forEach(b => b.onclick = () => {
+      const j = o.jednotky.find(x => x.id === b.dataset.x), n = D.revize.filter(r => r.jednotka === j.id).length;
+      if (!confirm('Smazat „' + j.nazev + '“' + (n ? ' a ' + n + ' ' + pl(n,'revizi','revize','revizí') + ' u ní' : '') + '?')) return;
+      o.jednotky = o.jednotky.filter(x => x.id !== j.id); D.revize = D.revize.filter(r => r.jednotka !== j.id);
+      save(); $('pL').innerHTML = o.jednotky.map(urow).join(''); bind();
+    });
+  };
+  bind();
+  $('pN').oninput = () => { o.nazev = $('pN').value; save(); };
+  $('pSp').onchange = () => { o.spolecne = $('pSp').checked; save(); };
+  $('pA').onclick = () => {
+    const k = Math.min(99, parseInt($('pK').value, 10) || 0), t = $('pT').value;
+    if (k < 1) return;
+    const pref = t === 'byt' ? 'Byt ' : 'NP ';
+    let n = o.jednotky.filter(j => j.typ === t).length;
+    for (let i = 0; i < k; i++) o.jednotky.push({id:uid(), nazev:pref + (++n), typ:t});
+    save(); $('pL').innerHTML = o.jednotky.map(urow).join(''); bind();
+  };
+  $('pDel').onclick = () => {
+    const n = D.revize.filter(r => r.objekt === o.id).length;
+    if (!confirm('Smazat „' + o.nazev + '“ se všemi jednotkami' + (n ? ' a ' + n + ' ' + pl(n,'revizí','revizemi','revizemi') : '') + '?')) return;
+    D.objekty = D.objekty.filter(x => x.id !== o.id); D.revize = D.revize.filter(r => r.objekt !== o.id);
+    save(); openNastaveni();
+  };
+  $('pS').onclick = () => { if (!o.nazev.trim()) { o.nazev = 'Bez názvu'; save(); } openNastaveni(); };
+}
+
+function openAdresar() {
+  sheet(`
+    <h2>Adresář revizáků</h2>
+    ${D.technici.slice().sort((a, b) => a.jmeno.localeCompare(b.jmeno, 'cs')).map(t => `<div class="objrow"><div><b>${esc(t.jmeno)}</b><small>${esc([t.firma, druhySkupiny(t).join(', ') || 'bez přiřazených revizí'].filter(Boolean).join(' · '))}${t.tel ? ' · ' + telLink(t.tel) : ''}${t.email ? '<br><a href="mailto:' + esc(t.email) + '">' + esc(t.email) + '</a>' : ''}${t.adresa ? '<br>' + esc(t.adresa) : ''}</small></div><button data-t="${t.id}">Upravit</button></div>`).join('') || '<p class="hintx">Zatím tu nikdo není. Přidej prvního revizáka, pak ho půjde vybírat u každé revize.</p>'}
+    <button class="wide" id="tAdd" style="margin-top:10px">+ Přidat revizáka</button>
+    <div class="btns"><button class="pri" id="dZ">Hotovo</button></div>
+  `);
+  $('sheet').querySelectorAll('[data-t]').forEach(b => b.onclick = () => openTechnik(tech(b.dataset.t)));
+  $('tAdd').onclick = () => openTechnik(null);
+  $('dZ').onclick = () => { zavri(); render(); };
+}
+
+function openTechnik(t) {
+  const novy = !t;
+  t = t || tPrazdny();
+  const n = novy ? 0 : D.revize.filter(r => r.technik === t.id).length;
+  sheet(`
+    <h2>${novy ? 'Nový revizák' : 'Upravit revizáka'}</h2>
+    ${TFORM('t', t)}
+    <label class="chk"><input type="checkbox" id="tPri">Dosadit ho k revizím zaškrtnutých druhů, které zatím revizáka nemají</label>
+    ${n ? `<p class="small">Přiřazený k ${n} ${pl(n,'revizi','revizím','revizím')}.</p>` : ''}
+    ${!novy && (t.tel || t.email || t.adresa) ? `<div class="two" style="margin-top:12px">${t.tel ? `<a class="wide" style="display:flex;align-items:center;justify-content:center;text-decoration:none" href="tel:${esc(t.tel.replace(/\s/g,''))}">Zavolat</a>` : ''}${t.adresa ? `<a class="wide" style="display:flex;align-items:center;justify-content:center;text-decoration:none" target="_blank" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(t.adresa)}">Mapa</a>` : t.email ? `<a class="wide" style="display:flex;align-items:center;justify-content:center;text-decoration:none" href="mailto:${esc(t.email)}">Napsat</a>` : ''}</div>` : ''}
+    <div class="btns">${novy ? '' : '<button class="del" id="tDel">Smazat</button>'}<button id="tC">Zpět</button><button class="pri" id="tS">Uložit</button></div>
+  `);
+  druhyBind('t');
+  $('tC').onclick = openAdresar;
+  if (!novy) $('tDel').onclick = () => {
+    if (!confirm('Smazat revizáka ' + t.jmeno + '?' + (n ? ' U ' + n + ' ' + pl(n,'revize','revizí','revizí') + ' zůstane revizák nevybraný.' : ''))) return;
+    D.technici = D.technici.filter(x => x.id !== t.id);
+    D.revize.forEach(r => { if (r.technik === t.id) r.technik = ''; });
+    save(); openAdresar();
+  };
+  $('tS').onclick = () => {
+    tCti('t', t);
+    if (!t.jmeno) { $('tJ').focus(); toast('Doplň jméno'); return; }
+    if (novy) { t.id = uid(); D.technici.push(t); }
+    let n = 0;
+    if ($('tPri').checked) D.revize.forEach(r => { if (!r.technik && t.druhy.includes(r.typ)) { r.technik = t.id; n++; } });
+    save(); openAdresar(); toast(n ? 'Uloženo, dosazen k ' + n + ' ' + pl(n,'revizi','revizím','revizím') : 'Uloženo');
+  };
+}
+
+document.querySelectorAll('.sum button').forEach(b => b.onclick = () => { filtrS = filtrS === b.dataset.s ? '' : b.dataset.s; render(); window.scrollTo({top:0}); });
+$('addBtn').onclick = () => openRevize();
+$('setBtn').onclick = openNastaveni;
+$('dirBtn').onclick = openAdresar;
+render();
+
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+}
+</script>
+</body>
+</html>
