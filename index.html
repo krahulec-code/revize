@@ -291,7 +291,7 @@ let filtr = 'vse', filtr2 = 'vse', filtrS = '';
 // ---- Sdílení dat mezi zařízeními (Google tabulka přes Apps Script) ----
 const SKEY = 'revize-sync';
 // Adresa skriptu v Google tabulce „Revize data“ na účtu pronajembyty@gmail.com. PIN se zadává jednou na každém zařízení.
-const SYNC_URL = '';
+const SYNC_URL = 'https://script.google.com/macros/s/AKfycbxbfi-jOR3SEQq7330BYRU0b8MPjsKrCCQTJk68gFr9yYc89qSOCkDdBVLYYP8x4Zm4/exec';
 let SYNC = {};
 try { SYNC = JSON.parse(localStorage.getItem(SKEY) || '{}'); } catch(e) {}
 if (SYNC_URL && SYNC.url !== SYNC_URL) SYNC.url = SYNC_URL;
@@ -761,7 +761,7 @@ function openNastaveni() {
       <p class="hintx">Data jsou jen v tomhle telefonu. Záloha je soubor, který pošleš do jiného telefonu a tam ho načteš. Načtení přepíše, co v telefonu je.</p>
     </div>
     <div class="btns"><button class="pri" id="oS">Hotovo</button></div>
-    <p class="small" style="text-align:center">Verze 27</p>
+    <p class="small" style="text-align:center">Verze 28</p>
   `);
   $('sheet').querySelectorAll('[data-o]').forEach(b => b.onclick = () => openObjekt(obj(b.dataset.o)));
   $('oDir').onclick = openAdresar;
