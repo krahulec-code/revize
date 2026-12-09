@@ -36,7 +36,7 @@ function odpoved(klic, data) {
       if (JSON.stringify(vysledek) !== JSON.stringify(ulozeno)) {
         uloz(vysledek);
         prehled(vysledek);
-        zajistiSpousteni();
+        try { zajistiSpousteni(); } catch (err) { console.log(err); }
       }
     }
     return vystup({data: vysledek});
