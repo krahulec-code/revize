@@ -43,8 +43,9 @@ header{display:flex;align-items:center;justify-content:space-between;margin:0 4p
 .filter button{flex:1 0 auto;height:46px;padding:0 12px;border-radius:999px;border:1px solid var(--line);background:var(--panel);color:var(--muted);font:inherit;font-size:16px;font-weight:700}
 #filter{flex-wrap:wrap;overflow:visible}
 @media (min-width:900px){
-  body{zoom:1.3}
-  .wrap{max-width:620px}
+  .wrap{zoom:1.3;max-width:620px}
+  .fab,.toast{zoom:1.3}
+  .ov .sheet{zoom:1.3;max-height:calc(92vh / 1.3)}
   #filter button{height:52px;font-size:18px}
 }
 .filter button.on{background:var(--amber);border-color:var(--amber);color:#111316}
@@ -761,7 +762,7 @@ function openNastaveni() {
       <p class="hintx">Data jsou jen v tomhle telefonu. Záloha je soubor, který pošleš do jiného telefonu a tam ho načteš. Načtení přepíše, co v telefonu je.</p>
     </div>
     <div class="btns"><button class="pri" id="oS">Hotovo</button></div>
-    <p class="small" style="text-align:center">Verze 28</p>
+    <p class="small" style="text-align:center">Verze 29</p>
   `);
   $('sheet').querySelectorAll('[data-o]').forEach(b => b.onclick = () => openObjekt(obj(b.dataset.o)));
   $('oDir').onclick = openAdresar;
