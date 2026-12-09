@@ -188,50 +188,89 @@ const TYPY = [
 const typInfo = t => TYPY.find(x => x.t === t);
 const PTXT = ['doporučené', 'povinné', 'nutné v praxi'];
 
-let D = {objekty:[], revize:[], technici:[], dopredu:60, ucet:'pronajembyty@gmail.com'};
+// Předvyplněná data mají pevná ID, aby se data z různých zařízení správně spojila.
+function seedData() {
+  const S = {objekty:[], revize:[]};
+  const pk = c => 'praha-' + c.toLowerCase();
+  S.objekty = [
+    {id:'praha', nazev:'Praha', jednotky:['2','3','4','5','6','7','8A','8B','9','10','11','12'].map(c => ({id:pk(c), nazev:'Byt ' + c, typ:'byt'}))},
+    {id:'benesov', nazev:'Benešov', spolecne:false, jednotky:[
+      {id:'benesov-np1', nazev:'Nebytový prostor 1', typ:'np'}, {id:'benesov-np2', nazev:'Nebytový prostor 2', typ:'np'},
+      {id:'benesov-b1', nazev:'Byt 1', typ:'byt'}, {id:'benesov-b2', nazev:'Byt 2', typ:'byt'}]},
+    {id:'dub', nazev:'Dub', jednotky:[]}
+  ];
+  const rev = (oid, jed, klic, typ, nazev) => {
+    const t = TYPY.find(x => x.t === typ);
+    S.revize.push({id: (jed || oid + '-dum') + '-' + klic, objekt:oid, jednotka:jed, typ, nazev: nazev || typ, interval:t.m, posledni:'', technik:'', misto:'', pozn:'', hist:[]});
+  };
+  S.objekty[0].jednotky.forEach(b => {
+    rev('praha', b.id, 'plynspot', 'Revize plynových spotřebičů v jednotce', 'Revize plynových spotřebičů');
+    rev('praha', b.id, 'plynsoust', 'Revize plynové soustavy v jednotce', 'Revize plynové soustavy');
+    rev('praha', b.id, 'spalin', 'Kontrola komína (spalinové cesty)', 'Kontrola spalinové cesty');
+    rev('praha', b.id, 'elektro', 'Revize elektroinstalace bytu');
+    rev('praha', b.id, 'vodomer', 'Výměna vodoměru (ověření)', 'Vodoměr');
+  });
+  rev('praha', '', 'plynkontrola', 'Kontrola domovního plynovodu', 'Kontrola plynové soustavy');
+  rev('praha', '', 'plynrevize', 'Revize domovního plynovodu', 'Revize plynové soustavy');
+  rev('praha', '', 'hasic', 'Hasicí přístroje');
+  rev('praha', '', 'elektro', 'Revize elektroinstalace – společné prostory');
+  rev('praha', '', 'vodomerhl', 'Hlavní vodoměr');
+  rev('praha', '', 'vodomeruklid', 'Výměna vodoměru (ověření)', 'Vodoměr – úklidová místnost');
+  S.objekty[1].jednotky.forEach(j => {
+    const np = j.typ === 'np';
+    rev('benesov', j.id, 'plynspot', 'Revize plynových spotřebičů v jednotce', 'Revize plynových spotřebičů');
+    rev('benesov', j.id, 'plynsoust', 'Revize plynové soustavy v jednotce', 'Revize plynové soustavy');
+    rev('benesov', j.id, 'spalin', 'Kontrola komína (spalinové cesty)', 'Kontrola spalinové cesty');
+    if (np) rev('benesov', j.id, 'hasic', 'Hasicí přístroje');
+    rev('benesov', j.id, 'elektro', np ? 'Revize elektroinstalace nebytového prostoru' : 'Revize elektroinstalace bytu');
+    rev('benesov', j.id, 'vodomer', 'Výměna vodoměru (ověření)', 'Vodoměr');
+    rev('benesov', j.id, 'plynomer', 'Výměna plynoměru (ověření)', 'Plynoměr');
+  });
+  rev('dub', '', 'spalin', 'Kontrola komína (spalinové cesty)', 'Kontrola spalinové cesty');
+  rev('dub', '', 'vodomer', 'Výměna vodoměru (ověření)', 'Vodoměr');
+  return S;
+}
+
+let D = {objekty:[], revize:[], technici:[], dopredu:60, ucet:'pronajembyty@gmail.com', smazane:{}};
 let ulozeno = null;
 try { ulozeno = localStorage.getItem(KEY); } catch(e) {}
 if (ulozeno) { try { Object.assign(D, JSON.parse(ulozeno)); } catch(e) {} }
-else {
-  const j = (nazev, typ) => ({id: Math.random().toString(36).slice(2, 10), nazev, typ});
-  D.objekty = [
-    {id:'praha', nazev:'Praha', jednotky:['2','3','4','5','6','7','8A','8B','9','10','11','12'].map(c => j('Byt ' + c, 'byt'))},
-    {id:'benesov', nazev:'Benešov', spolecne:false, jednotky:[j('Nebytový prostor 1','np'), j('Nebytový prostor 2','np'), j('Byt 1','byt'), j('Byt 2','byt')]},
-    {id:'dub', nazev:'Dub', jednotky:[]}
-  ];
-  const rev = (oid, jed, typ, nazev) => {
-    const t = TYPY.find(x => x.t === typ);
-    D.revize.push({id: Math.random().toString(36).slice(2, 10), objekt:oid, jednotka:jed, typ, nazev: nazev || typ, interval:t.m, posledni:'', kdo:'', tel:'', technik:'', misto:'', pozn:'', hist:[]});
+else { const S = seedData(); D.objekty = S.objekty; D.revize = S.revize; D.verze = 4; }
+
+// Převede data z dřívějších verzí na pevná ID a označí, co uživatel změnil.
+function pevnaId() {
+  const S = seedData();
+  const mapa = {};
+  const kod = (oid, n) => {
+    let m;
+    if (oid === 'praha' && (m = n.match(/^Byt (\w+)$/))) return 'praha-' + m[1].toLowerCase();
+    if (oid === 'benesov' && (m = n.match(/^Nebytový prostor (\d+)$/))) return 'benesov-np' + m[1];
+    if (oid === 'benesov' && (m = n.match(/^Byt (\d+)$/))) return 'benesov-b' + m[1];
+    return null;
   };
-  D.objekty[0].jednotky.forEach(b => {
-    rev('praha', b.id, 'Revize plynových spotřebičů v jednotce', 'Revize plynových spotřebičů');
-    rev('praha', b.id, 'Revize plynové soustavy v jednotce', 'Revize plynové soustavy');
-    rev('praha', b.id, 'Kontrola komína (spalinové cesty)', 'Kontrola spalinové cesty');
-    rev('praha', b.id, 'Revize elektroinstalace bytu');
-    rev('praha', b.id, 'Výměna vodoměru (ověření)', 'Vodoměr');
+  D.objekty.forEach(o => o.jednotky.forEach(j => {
+    const n = kod(o.id, j.nazev);
+    if (n && n !== j.id && !o.jednotky.some(x => x.id === n)) { mapa[j.id] = n; j.id = n; }
+  }));
+  D.revize.forEach(r => { if (mapa[r.jednotka]) r.jednotka = mapa[r.jednotka]; });
+  const pouzite = new Set(D.revize.map(r => r.id));
+  D.revize.forEach(r => {
+    const s = S.revize.find(x => x.objekt === r.objekt && x.jednotka === r.jednotka && x.nazev === r.nazev);
+    if (s && !pouzite.has(s.id)) { pouzite.delete(r.id); r.id = s.id; pouzite.add(s.id); }
+    const zm = !s || r.id !== s.id || (r.posledni || '') !== '' || r.interval !== s.interval || (r.technik || '') || (r.misto || '') || (r.pozn || '') || (r.hist || []).length || r.kdo;
+    r.u = zm ? 1 : 0;
   });
-  rev('praha', '', 'Kontrola domovního plynovodu', 'Kontrola plynové soustavy');
-  rev('praha', '', 'Revize domovního plynovodu', 'Revize plynové soustavy');
-  rev('praha', '', 'Hasicí přístroje');
-  rev('praha', '', 'Revize elektroinstalace – společné prostory');
-  rev('praha', '', 'Hlavní vodoměr');
-  rev('praha', '', 'Výměna vodoměru (ověření)', 'Vodoměr – úklidová místnost');
-  D.objekty[1].jednotky.forEach(j => {
-    const np = j.typ === 'np';
-    rev('benesov', j.id, 'Revize plynových spotřebičů v jednotce', 'Revize plynových spotřebičů');
-    rev('benesov', j.id, 'Revize plynové soustavy v jednotce', 'Revize plynové soustavy');
-    rev('benesov', j.id, 'Kontrola komína (spalinové cesty)', 'Kontrola spalinové cesty');
-    if (np) rev('benesov', j.id, 'Hasicí přístroje');
-    rev('benesov', j.id, np ? 'Revize elektroinstalace nebytového prostoru' : 'Revize elektroinstalace bytu');
-    rev('benesov', j.id, 'Výměna vodoměru (ověření)', 'Vodoměr');
-    rev('benesov', j.id, 'Výměna plynoměru (ověření)', 'Plynoměr');
+  D.objekty.forEach(o => {
+    const s = S.objekty.find(x => x.id === o.id);
+    o.u = s && JSON.stringify(s) === JSON.stringify({id:o.id, nazev:o.nazev, ...(o.spolecne === false ? {spolecne:false} : {}), jednotky:o.jednotky.map(j => ({id:j.id, nazev:j.nazev, typ:j.typ}))}) ? 0 : 1;
   });
-  rev('dub', '', 'Kontrola komína (spalinové cesty)', 'Kontrola spalinové cesty');
-  rev('dub', '', 'Výměna vodoměru (ověření)', 'Vodoměr');
+  D.technici.forEach(t => { t.u = 1; });
 }
+
 function migrace() {
   D.technici = D.technici || [];
   D.technici.forEach(t => { t.druhy = t.druhy || []; });
+  D.smazane = D.smazane || {};
   if (D.ucet === undefined) D.ucet = 'pronajembyty@gmail.com';
   if (!(D.verze >= 2)) {
     D.revize.forEach(r => { if (r.typ === 'Revize plynových spotřebičů v jednotce' && r.interval === 36) r.interval = 12; });
@@ -244,11 +283,101 @@ function migrace() {
   }
   D.objekty.forEach(o => { o.jednotky = o.jednotky || []; });
   D.revize.forEach(r => { if (r.jednotka === undefined) r.jednotka = ''; if (r.technik === undefined) r.technik = ''; });
+  if (!(D.verze >= 4)) { pevnaId(); D.verze = 4; }
 }
 migrace();
 let filtr = 'vse', filtr2 = 'vse', filtrS = '';
 
-const save = () => { try { localStorage.setItem(KEY, JSON.stringify(D)); } catch(e) { toast('Nepodařilo se uložit'); } };
+// ---- Sdílení dat mezi zařízeními (Google tabulka přes Apps Script) ----
+const SKEY = 'revize-sync';
+let SYNC = {};
+try { SYNC = JSON.parse(localStorage.getItem(SKEY) || '{}'); } catch(e) {}
+(() => {
+  const q = new URLSearchParams(location.search);
+  if (q.get('sync') && q.get('klic')) {
+    SYNC = {url:q.get('sync'), klic:q.get('klic')};
+    try { localStorage.setItem(SKEY, JSON.stringify(SYNC)); } catch(e) {}
+    history.replaceState(null, '', location.pathname);
+  }
+})();
+const KOLEKCE = ['objekty', 'revize', 'technici'];
+const bezU = o => JSON.stringify(o, (k, v) => k === 'u' ? undefined : v);
+let snap = {};
+function udelejSnap() {
+  snap = {};
+  KOLEKCE.forEach(c => D[c].forEach(x => { snap[c + ':' + x.id] = bezU(x); }));
+  snap.nast = JSON.stringify([D.dopredu, D.ucet]);
+}
+function oznacZmeny() {
+  const now = Date.now(), ted = {};
+  KOLEKCE.forEach(c => D[c].forEach(x => {
+    const k = c + ':' + x.id, s = bezU(x);
+    ted[k] = 1;
+    if (snap[k] !== s) x.u = now;
+  }));
+  Object.keys(snap).forEach(k => { if (k !== 'nast' && !ted[k]) D.smazane[k] = now; });
+  if (snap.nast !== JSON.stringify([D.dopredu, D.ucet])) D.nu = now;
+  udelejSnap();
+}
+function sloucit(a, b) {
+  const out = Object.assign({}, a);
+  const sm = Object.assign({}, a.smazane || {});
+  Object.entries(b.smazane || {}).forEach(([k, v]) => { if (!(sm[k] >= v)) sm[k] = v; });
+  out.smazane = sm;
+  KOLEKCE.forEach(c => {
+    const m = new Map();
+    (a[c] || []).forEach(x => m.set(x.id, x));
+    (b[c] || []).forEach(x => { const y = m.get(x.id); if (!y || (x.u || 0) > (y.u || 0)) m.set(x.id, x); });
+    out[c] = [...m.values()].filter(x => !(sm[c + ':' + x.id] >= (x.u || 0)));
+  });
+  if ((b.nu || 0) > (a.nu || 0)) { out.dopredu = b.dopredu; out.ucet = b.ucet; out.nu = b.nu; }
+  out.verze = Math.max(a.verze || 0, b.verze || 0);
+  return out;
+}
+let syncBezi = false, syncZnovu = false, syncCekajici = null, syncTimer = null, syncStav = '', syncCas = null;
+function syncPozdeji() { clearTimeout(syncTimer); syncTimer = setTimeout(synchronizuj, 1200); }
+function synchronizuj() {
+  if (!SYNC.url) return;
+  if (syncBezi) { syncZnovu = true; return; }
+  syncBezi = true;
+  fetch(SYNC.url, {method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'}, body: JSON.stringify({klic:SYNC.klic, data:D})})
+    .then(r => r.json())
+    .then(o => {
+      if (o.chyba) throw new Error(o.chyba === 'klic' ? 'špatný klíč' : o.chyba);
+      syncStav = 'ok'; syncCas = new Date();
+      prijmi(o.data);
+    })
+    .catch(e => { syncStav = 'chyba: ' + (e.message || 'bez připojení'); })
+    .finally(() => { syncBezi = false; ukazStav(); if (syncZnovu) { syncZnovu = false; synchronizuj(); } });
+}
+function prijmi(server) {
+  if (!server) return;
+  if ($('ov').classList.contains('show')) { syncCekajici = server; return; }
+  oznacZmeny();
+  const m = sloucit(server, D);
+  const zmena = JSON.stringify(m) !== JSON.stringify(D);
+  const lokalniNavic = JSON.stringify(m) !== JSON.stringify(server);
+  if (zmena) {
+    D = m; migrace(); udelejSnap();
+    try { localStorage.setItem(KEY, JSON.stringify(D)); } catch(e) {}
+    render();
+  }
+  if (lokalniNavic) syncPozdeji();
+}
+function ukazStav() {
+  const el = document.getElementById('syncStav');
+  if (!el) return;
+  el.textContent = !SYNC.url ? 'Sdílení není nastavené, data jsou jen v tomhle zařízení.'
+    : syncStav === 'ok' ? 'Sdílení zapnuté. Naposledy synchronizováno ' + syncCas.toLocaleTimeString('cs-CZ', {hour:'2-digit', minute:'2-digit'}) + '.'
+    : syncStav ? 'Sdílení zapnuté, ale synchronizace selhala (' + syncStav + '). Zkusím to znovu.'
+    : 'Sdílení zapnuté, synchronizuji…';
+}
+
+const save = () => {
+  oznacZmeny();
+  try { localStorage.setItem(KEY, JSON.stringify(D)); } catch(e) { toast('Nepodařilo se uložit'); }
+  syncPozdeji();
+};
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const today = () => { const d = new Date(); d.setHours(0,0,0,0); return d; };
@@ -432,7 +561,7 @@ function sheet(html) {
   $('ov').classList.add('show'); document.body.classList.add('lock');
   $('sheet').scrollTop = 0;
 }
-function zavri() { $('ov').classList.remove('show'); document.body.classList.remove('lock'); }
+function zavri() { $('ov').classList.remove('show'); document.body.classList.remove('lock'); if (syncCekajici) { const x = syncCekajici; syncCekajici = null; prijmi(x); } }
 $('ov').onclick = e => { if (e.target === $('ov')) { zavri(); render(); } };
 function toast(t) { const el = $('toast'); el.textContent = t; el.classList.add('show'); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove('show'), 2400); }
 
@@ -589,6 +718,15 @@ function openNastaveni() {
     ${rows}
     <div class="addrow"><input id="oN" placeholder="např. Praha" style="flex:1"><button id="oA">Přidat</button></div>
     <button class="wide" id="oDir" style="margin-top:14px">Adresář revizáků (${D.technici.length})</button>
+    <div class="f"><label>Sdílení mezi zařízeními</label>
+      <p class="hintx" id="syncStav" style="margin-top:0"></p>
+      <button class="wide" id="oSync" style="margin-top:8px">Synchronizovat teď</button>
+      <details style="margin-top:8px;padding:10px 12px"><summary>Ruční nastavení</summary>
+        <div class="f"><label>Adresa skriptu</label><input id="oSU" value="${esc(SYNC.url || '')}" placeholder="https://script.google.com/macros/s/…/exec"></div>
+        <div class="f"><label>Klíč</label><input id="oSK" value="${esc(SYNC.klic || '')}"></div>
+        <button class="wide" id="oSS" style="margin-top:10px">Uložit nastavení sdílení</button>
+      </details>
+    </div>
     <div class="f"><label>Google účet pro kalendář</label><input type="email" id="oU" value="${esc(D.ucet)}" placeholder="např. pronajembyty@gmail.com">
       <p class="hintx">Do kalendáře tohoto účtu se ukládají termíny. Na Androidu se termíny otevírají v aplikaci Google Kalendář. Účet musí být přidaný v telefonu (Nastavení, Účty, Přidat účet, Google) a ve formuláři události ho vybereš v poli s kalendářem.</p>
       <div class="two" style="margin-top:8px"><a class="wide" id="oLog" target="_blank" style="display:flex;align-items:center;justify-content:center;text-decoration:none" href="#">Přihlásit účet</a><a class="wide" id="oCal" target="_blank" style="display:flex;align-items:center;justify-content:center;text-decoration:none" href="#">Otevřít kalendář</a></div></div>
@@ -599,10 +737,17 @@ function openNastaveni() {
       <p class="hintx">Data jsou jen v tomhle telefonu. Záloha je soubor, který pošleš do jiného telefonu a tam ho načteš. Načtení přepíše, co v telefonu je.</p>
     </div>
     <div class="btns"><button class="pri" id="oS">Hotovo</button></div>
-    <p class="small" style="text-align:center">Verze 25</p>
+    <p class="small" style="text-align:center">Verze 26</p>
   `);
   $('sheet').querySelectorAll('[data-o]').forEach(b => b.onclick = () => openObjekt(obj(b.dataset.o)));
   $('oDir').onclick = openAdresar;
+  ukazStav();
+  $('oSync').onclick = () => { if (!SYNC.url) { toast('Sdílení není nastavené'); return; } syncStav = ''; ukazStav(); synchronizuj(); };
+  $('oSS').onclick = () => {
+    SYNC = {url:$('oSU').value.trim(), klic:$('oSK').value.trim()};
+    try { localStorage.setItem(SKEY, JSON.stringify(SYNC)); } catch(e) {}
+    syncStav = ''; ukazStav(); synchronizuj(); toast('Uloženo');
+  };
   $('oA').onclick = () => {
     const n = $('oN').value.trim(); if (!n) { $('oN').focus(); return; }
     const o = {id:uid(), nazev:n, jednotky:[]}; D.objekty.push(o); save(); openObjekt(o);
@@ -627,8 +772,8 @@ function openNastaveni() {
       const x = JSON.parse(t);
       if (!Array.isArray(x.objekty) || !Array.isArray(x.revize)) throw 0;
       if (!confirm('Načíst zálohu? ' + x.objekty.length + ' nemovitostí, ' + x.revize.length + ' revizí. Současná data se přepíšou.')) return;
-      D = Object.assign({objekty:[], revize:[], technici:[], dopredu:60, ucet:'pronajembyty@gmail.com'}, x);
-      migrace();
+      D = Object.assign({objekty:[], revize:[], technici:[], dopredu:60, ucet:'pronajembyty@gmail.com', smazane:{}}, x);
+      migrace(); snap = {};
       save(); zavri(); render(); toast('Záloha načtena');
     }).catch(() => toast('Tohle není záloha z aplikace Revize'));
   };
@@ -724,7 +869,11 @@ document.querySelectorAll('.sum button').forEach(b => b.onclick = () => { filtrS
 $('addBtn').onclick = () => openRevize();
 $('setBtn').onclick = openNastaveni;
 $('dirBtn').onclick = openAdresar;
+udelejSnap();
 render();
+synchronizuj();
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') synchronizuj(); });
+setInterval(() => { if (document.visibilityState === 'visible') synchronizuj(); }, 60000);
 
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
