@@ -448,7 +448,7 @@ const misto = r => objName(r.objekt) + ' · ' + jedName(r.objekt, r.jednotka);
 const tech = id => D.technici.find(t => t.id === id);
 function kontakt(r) {
   const t = tech(r.technik);
-  if (t) return {jmeno: t.jmeno + (t.firma ? ' (' + t.firma + ')' : ''), tel: t.tel, email: t.email, adresa: t.adresa};
+  if (t) return {jmeno: t.jmeno + (t.firma ? ' (' + t.firma + ')' : ''), tel: t.tel, email: t.email, email2: t.email2 || '', adresa: t.adresa};
   return {jmeno: r.kdo || '', tel: r.tel || '', email: '', adresa: ''};
 }
 function techOptions(cur, sNovym, typ) {
@@ -494,11 +494,12 @@ const TFORM = (p, t) => `
       <div class="f"><label>Telefon</label><input id="${p}T" type="tel" value="${esc(t.tel)}"></div>
       <div class="f"><label>E-mail</label><input id="${p}E" type="email" value="${esc(t.email)}"></div>
     </div>
+    <div class="f"><label>Druhý e-mail (nepovinné)</label><input id="${p}E2" type="email" value="${esc(t.email2 || '')}"></div>
     <div class="f"><label>Adresa</label><input id="${p}A" value="${esc(t.adresa)}" placeholder="ulice, město"></div>
     ${p === 't' ? `<div class="f"><label>Jaké revize dělá</label><p class="hintx" style="margin-top:0">U revize se v nabídce ukážou jen revizáci s tímto druhem.</p><div id="${p}D">${druhyForm(p, t)}</div></div>` : ''}`;
-const tPrazdny = () => ({id:'', jmeno:'', firma:'', tel:'', email:'', adresa:'', obor:'', druhy:[]});
+const tPrazdny = () => ({id:'', jmeno:'', firma:'', tel:'', email:'', email2:'', adresa:'', obor:'', druhy:[]});
 function tCti(p, t) {
-  Object.assign(t, {jmeno:$(p+'J').value.trim(), firma:$(p+'F').value.trim(), tel:$(p+'T').value.trim(), email:$(p+'E').value.trim(), adresa:$(p+'A').value.trim()});
+  Object.assign(t, {jmeno:$(p+'J').value.trim(), firma:$(p+'F').value.trim(), tel:$(p+'T').value.trim(), email:$(p+'E').value.trim(), email2:$(p+'E2').value.trim(), adresa:$(p+'A').value.trim()});
   if ($(p+'D')) t.druhy = [...$(p+'D').querySelectorAll('[data-d]:checked')].map(i => TYPY[i.dataset.d].t);
   return t;
 }
@@ -565,7 +566,7 @@ function render() {
         <span>Poslední <b>${cz(r.posledni)}</b></span>
         <span>${intervalTxt(r.interval)}</span>
       </div>
-      ${(k => k.jmeno || k.tel ? `<div class="who">${esc(k.jmeno)}${k.tel ? ' · ' + telLink(k.tel) : ''}${k.email ? ' · <a href="mailto:' + esc(k.email) + '">' + esc(k.email) + '</a>' : ''}</div>` : '')(kontakt(r))}
+      ${(k => k.jmeno || k.tel ? `<div class="who">${esc(k.jmeno)}${k.tel ? ' · ' + telLink(k.tel) : ''}${[k.email, k.email2].filter(Boolean).map(e => ' · <a href="mailto:' + esc(e) + '">' + esc(e) + '</a>').join('')}</div>` : '')(kontakt(r))}
       <div class="acts">
         <button class="pri" data-a="done" data-id="${r.id}">${IC.ok}Hotovo</button>
         <button data-a="cal" data-id="${r.id}" ${s.due ? '' : 'disabled style="opacity:.4"'}>${IC.cal}Do kalendáře</button>
@@ -721,7 +722,7 @@ function kalendar(r, kolik) {
   const kde = kolik > 1 ? objName(r.objekt) + ' (' + kolik + ' jednotek)' : misto(r);
   const text = 'Objednat: ' + r.nazev + ' – ' + kde;
   const k = kontakt(r);
-  const det = 'Termín: ' + cz(s.due) + (k.jmeno ? '\nRevizák: ' + k.jmeno : '') + (k.tel ? '\nTel: ' + k.tel : '') + (k.email ? '\nE-mail: ' + k.email : '') + (k.adresa ? '\nAdresa: ' + k.adresa : '') + (r.pozn ? '\n' + r.pozn : '');
+  const det = 'Termín: ' + cz(s.due) + (k.jmeno ? '\nRevizák: ' + k.jmeno : '') + (k.tel ? '\nTel: ' + k.tel : '') + (k.email ? '\nE-mail: ' + [k.email, k.email2].filter(Boolean).join(', ') : '') + (k.adresa ? '\nAdresa: ' + k.adresa : '') + (r.pozn ? '\n' + r.pozn : '');
   const web = 'https://calendar.google.com/calendar/render?action=TEMPLATE&text=' + encodeURIComponent(text) + '&dates=' + f(d) + '/' + f(d2) + '&details=' + encodeURIComponent(det) + (D.ucet ? '&authuser=' + encodeURIComponent(D.ucet) : '');
   if (ANDROID) {
     const utc = x => Date.UTC(x.getFullYear(), x.getMonth(), x.getDate());
@@ -762,7 +763,7 @@ function openNastaveni() {
       <p class="hintx">Data jsou jen v tomhle telefonu. Záloha je soubor, který pošleš do jiného telefonu a tam ho načteš. Načtení přepíše, co v telefonu je.</p>
     </div>
     <div class="btns"><button class="pri" id="oS">Hotovo</button></div>
-    <p class="small" style="text-align:center">Verze 29</p>
+    <p class="small" style="text-align:center">Verze 30</p>
   `);
   $('sheet').querySelectorAll('[data-o]').forEach(b => b.onclick = () => openObjekt(obj(b.dataset.o)));
   $('oDir').onclick = openAdresar;
@@ -851,7 +852,7 @@ function openObjekt(o) {
 function openAdresar() {
   sheet(`
     <h2>Adresář revizáků</h2>
-    ${D.technici.slice().sort((a, b) => a.jmeno.localeCompare(b.jmeno, 'cs')).map(t => `<div class="objrow"><div><b>${esc(t.jmeno)}</b><small>${esc([t.firma, druhySkupiny(t).join(', ') || 'bez přiřazených revizí'].filter(Boolean).join(' · '))}${t.tel ? ' · ' + telLink(t.tel) : ''}${t.email ? '<br><a href="mailto:' + esc(t.email) + '">' + esc(t.email) + '</a>' : ''}${t.adresa ? '<br>' + esc(t.adresa) : ''}</small></div><button data-t="${t.id}">Upravit</button></div>`).join('') || '<p class="hintx">Zatím tu nikdo není. Přidej prvního revizáka, pak ho půjde vybírat u každé revize.</p>'}
+    ${D.technici.slice().sort((a, b) => a.jmeno.localeCompare(b.jmeno, 'cs')).map(t => `<div class="objrow"><div><b>${esc(t.jmeno)}</b><small>${esc([t.firma, druhySkupiny(t).join(', ') || 'bez přiřazených revizí'].filter(Boolean).join(' · '))}${t.tel ? ' · ' + telLink(t.tel) : ''}${[t.email, t.email2].filter(Boolean).map(e => '<br><a href="mailto:' + esc(e) + '">' + esc(e) + '</a>').join('')}${t.adresa ? '<br>' + esc(t.adresa) : ''}</small></div><button data-t="${t.id}">Upravit</button></div>`).join('') || '<p class="hintx">Zatím tu nikdo není. Přidej prvního revizáka, pak ho půjde vybírat u každé revize.</p>'}
     <button class="wide" id="tAdd" style="margin-top:10px">+ Přidat revizáka</button>
     <div class="btns"><button class="pri" id="dZ">Hotovo</button></div>
   `);
