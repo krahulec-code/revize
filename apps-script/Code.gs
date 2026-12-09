@@ -1,9 +1,10 @@
 /**
  * Úložiště dat pro aplikaci Revize (https://krahulec-code.github.io/revize/).
  * Vložit do tabulky „Revize data“ na účtu pronajembyty@gmail.com přes Rozšíření → Apps Script.
+ * Každou hodinu zapisuje termíny revizí do Google kalendáře tohoto účtu (upozornění přijde do mobilu).
  * @OnlyCurrentDoc
  */
-const KLIC = 'SEM_VLOZ_KLIC';
+const KLIC = 'SEM_VLOZ_PIN';
 const KOLEKCE = ['objekty', 'revize', 'technici'];
 
 function doGet(e) {
@@ -17,7 +18,14 @@ function doPost(e) {
 }
 
 function odpoved(klic, data) {
-  if (klic !== KLIC) return vystup({chyba: 'klic'});
+  const props = PropertiesService.getScriptProperties();
+  const ch = JSON.parse(props.getProperty('chyby') || '{"n":0,"t":0}');
+  if (ch.n >= 10 && Date.now() - ch.t < 3600000) return vystup({chyba: 'zamceno'});
+  if (klic !== KLIC) {
+    props.setProperty('chyby', JSON.stringify({n: (Date.now() - ch.t < 3600000 ? ch.n : 0) + 1, t: Date.now()}));
+    return vystup({chyba: 'klic'});
+  }
+  if (ch.n) props.deleteProperty('chyby');
   const zamek = LockService.getScriptLock();
   zamek.waitLock(20000);
   try {
@@ -28,6 +36,7 @@ function odpoved(klic, data) {
       if (JSON.stringify(vysledek) !== JSON.stringify(ulozeno)) {
         uloz(vysledek);
         prehled(vysledek);
+        zajistiSpousteni();
       }
     }
     return vystup({data: vysledek});
@@ -57,16 +66,16 @@ function list(nazev) {
   return ss.getSheetByName(nazev) || ss.insertSheet(nazev);
 }
 
-function nacti() {
-  const sh = list('data');
+function nacti(nazev) {
+  const sh = list(nazev || 'data');
   const n = sh.getLastRow();
   if (!n) return null;
   const text = sh.getRange(1, 1, n, 1).getValues().map(r => r[0]).join('');
   return text ? JSON.parse(text) : null;
 }
 
-function uloz(data) {
-  const sh = list('data');
+function uloz(data, nazev) {
+  const sh = list(nazev || 'data');
   const text = JSON.stringify(data);
   const kusy = [];
   for (let i = 0; i < text.length; i += 40000) kusy.push([text.slice(i, i + 40000)]);
@@ -106,4 +115,80 @@ function prehled(d) {
 
 function vystup(o) {
   return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON);
+}
+
+// ---- Upozornění v Google kalendáři ----
+
+// Při první změně dat zapne hodinové spouštění a jednou spustí kalendář hned.
+function zajistiSpousteni() {
+  const props = PropertiesService.getScriptProperties();
+  if (props.getProperty('spousteni')) return;
+  ScriptApp.newTrigger('kalendar').timeBased().everyHours(1).create();
+  ScriptApp.newTrigger('kalendar').timeBased().after(60 * 1000).create();
+  props.setProperty('spousteni', '1');
+}
+
+function datum(s) { const p = s.split('-').map(Number); return new Date(p[0], p[1] - 1, p[2]); }
+function pridejMesice(s, m) {
+  const p = s.split('-').map(Number), x = new Date(p[0], p[1] - 1 + m, 1);
+  const posledni = new Date(x.getFullYear(), x.getMonth() + 1, 0).getDate();
+  x.setDate(Math.min(p[2], posledni));
+  return x;
+}
+function iso(d) { return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
+function cz(d) { return d.getDate() + '. ' + (d.getMonth() + 1) + '. ' + d.getFullYear(); }
+
+function kalendar() {
+  const zamek = LockService.getScriptLock();
+  if (!zamek.tryLock(30000)) return;
+  try {
+    const d = nacti();
+    if (!d) return;
+    const mapa = nacti('kalendar') || {};
+    const cal = CalendarApp.getDefaultCalendar();
+    const dopredu = d.dopredu || 60;
+    const obj = {}, jed = {}, tech = {};
+    (d.objekty || []).forEach(o => { obj[o.id] = o; (o.jednotky || []).forEach(j => { jed[j.id] = j.nazev; }); });
+    (d.technici || []).forEach(t => { tech[t.id] = t; });
+    const dnes = new Date(); dnes.setHours(0, 0, 0, 0);
+    const smaz = ids => (ids || []).forEach(id => { try { const e = cal.getEventById(id); if (e) e.deleteEvent(); } catch (err) {} });
+    const udalost = (den, nazev, popis) => {
+      const z = new Date(den); z.setHours(9, 0, 0, 0);
+      const k = new Date(z); k.setMinutes(15);
+      const e = cal.createEvent(nazev, z, k, {description: popis});
+      e.removeAllReminders(); e.addPopupReminder(0);
+      return e.getId();
+    };
+    const platne = {};
+    let vytvoreno = 0;
+    (d.revize || []).forEach(r => {
+      if (!r.posledni || vytvoreno >= 40) { if (r.posledni) platne[r.id] = 1; return; }
+      platne[r.id] = 1;
+      const termin = pridejMesice(r.posledni, r.interval);
+      const klic = iso(termin) + '|' + dopredu;
+      if (mapa[r.id] && mapa[r.id].k === klic) return;
+      if (mapa[r.id]) smaz(mapa[r.id].ids);
+      const o = obj[r.objekt] || {};
+      const kde = (o.nazev || '') + ' · ' + (r.jednotka ? (jed[r.jednotka] || '') : ((o.jednotky || []).length ? 'společné prostory' : 'celý dům'));
+      const t = tech[r.technik] || {};
+      const popis = 'Termín revize: ' + cz(termin) + '\n' + kde +
+        (t.jmeno ? '\nRevizák: ' + t.jmeno + (t.firma ? ' (' + t.firma + ')' : '') : '') +
+        (t.tel ? '\nTel: ' + t.tel : '') + (t.email ? '\nE-mail: ' + t.email : '') +
+        '\n\nAplikace: https://krahulec-code.github.io/revize/';
+      const ids = [];
+      const pred = new Date(termin); pred.setDate(pred.getDate() - dopredu);
+      if (termin < dnes) {
+        ids.push(udalost(dnes, 'Po termínu: ' + r.nazev + ' – ' + kde, popis));
+      } else {
+        ids.push(udalost(pred < dnes ? dnes : pred, 'Objednat revizi: ' + r.nazev + ' – ' + kde + ' (do ' + cz(termin) + ')', popis));
+        ids.push(udalost(termin, 'Dnes končí: ' + r.nazev + ' – ' + kde, popis));
+      }
+      mapa[r.id] = {k: klic, ids: ids};
+      vytvoreno += ids.length;
+    });
+    Object.keys(mapa).forEach(id => { if (!platne[id]) { smaz(mapa[id].ids); delete mapa[id]; } });
+    uloz(mapa, 'kalendar');
+  } finally {
+    zamek.releaseLock();
+  }
 }

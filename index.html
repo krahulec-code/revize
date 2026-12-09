@@ -290,8 +290,11 @@ let filtr = 'vse', filtr2 = 'vse', filtrS = '';
 
 // ---- Sdílení dat mezi zařízeními (Google tabulka přes Apps Script) ----
 const SKEY = 'revize-sync';
+// Adresa skriptu v Google tabulce „Revize data“ na účtu pronajembyty@gmail.com. PIN se zadává jednou na každém zařízení.
+const SYNC_URL = '';
 let SYNC = {};
 try { SYNC = JSON.parse(localStorage.getItem(SKEY) || '{}'); } catch(e) {}
+if (SYNC_URL && SYNC.url !== SYNC_URL) SYNC.url = SYNC_URL;
 (() => {
   const q = new URLSearchParams(location.search);
   if (q.get('sync') && q.get('klic')) {
@@ -336,14 +339,35 @@ function sloucit(a, b) {
 }
 let syncBezi = false, syncZnovu = false, syncCekajici = null, syncTimer = null, syncStav = '', syncCas = null;
 function syncPozdeji() { clearTimeout(syncTimer); syncTimer = setTimeout(synchronizuj, 1200); }
+let pinOdlozeno = false;
+function chciPin(hlaska) {
+  if ($('ov').classList.contains('show')) return;
+  sheet(`
+    <h2>Zadej PIN</h2>
+    <p class="small" style="margin-top:0">${esc(hlaska || 'Aby tohle zařízení vidělo stejná data jako ostatní, zadej jednou PIN. Pak už se ptát nebude.')}</p>
+    <div class="f"><input id="pinIn" type="password" inputmode="numeric" autocomplete="off" maxlength="12" style="font-size:24px;letter-spacing:6px;text-align:center"></div>
+    <div class="btns"><button id="pinPozdeji">Později</button><button class="pri" id="pinOk">Potvrdit</button></div>
+  `);
+  setTimeout(() => $('pinIn').focus(), 50);
+  $('pinPozdeji').onclick = () => { pinOdlozeno = true; zavri(); };
+  $('pinOk').onclick = () => {
+    const v = $('pinIn').value.trim(); if (!v) { $('pinIn').focus(); return; }
+    SYNC = {url: SYNC_URL || SYNC.url, klic: v};
+    try { localStorage.setItem(SKEY, JSON.stringify(SYNC)); } catch(e) {}
+    zavri(); syncStav = ''; synchronizuj(); toast('Připojuji…');
+  };
+  $('pinIn').onkeydown = e => { if (e.key === 'Enter') $('pinOk').click(); };
+}
 function synchronizuj() {
   if (!SYNC.url) return;
+  if (!SYNC.klic) { if (!pinOdlozeno) chciPin(); return; }
   if (syncBezi) { syncZnovu = true; return; }
   syncBezi = true;
   fetch(SYNC.url, {method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'}, body: JSON.stringify({klic:SYNC.klic, data:D})})
     .then(r => r.json())
     .then(o => {
-      if (o.chyba) throw new Error(o.chyba === 'klic' ? 'špatný klíč' : o.chyba);
+      if (o.chyba === 'klic' && SYNC_URL) { SYNC.klic = ''; try { localStorage.setItem(SKEY, JSON.stringify(SYNC)); } catch(e) {} chciPin('PIN nesedí, zkus ho zadat znovu.'); }
+      if (o.chyba) throw new Error(o.chyba === 'klic' ? 'špatný PIN' : o.chyba === 'zamceno' ? 'moc špatných pokusů, zkus to za hodinu' : o.chyba);
       syncStav = 'ok'; syncCas = new Date();
       prijmi(o.data);
     })
@@ -737,12 +761,12 @@ function openNastaveni() {
       <p class="hintx">Data jsou jen v tomhle telefonu. Záloha je soubor, který pošleš do jiného telefonu a tam ho načteš. Načtení přepíše, co v telefonu je.</p>
     </div>
     <div class="btns"><button class="pri" id="oS">Hotovo</button></div>
-    <p class="small" style="text-align:center">Verze 26</p>
+    <p class="small" style="text-align:center">Verze 27</p>
   `);
   $('sheet').querySelectorAll('[data-o]').forEach(b => b.onclick = () => openObjekt(obj(b.dataset.o)));
   $('oDir').onclick = openAdresar;
   ukazStav();
-  $('oSync').onclick = () => { if (!SYNC.url) { toast('Sdílení není nastavené'); return; } syncStav = ''; ukazStav(); synchronizuj(); };
+  $('oSync').onclick = () => { pinOdlozeno = false; if (SYNC.url && !SYNC.klic) { zavri(); chciPin(); return; } if (!SYNC.url) { toast('Sdílení není nastavené'); return; } syncStav = ''; ukazStav(); synchronizuj(); };
   $('oSS').onclick = () => {
     SYNC = {url:$('oSU').value.trim(), klic:$('oSK').value.trim()};
     try { localStorage.setItem(SKEY, JSON.stringify(SYNC)); } catch(e) {}
