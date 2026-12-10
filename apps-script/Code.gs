@@ -166,7 +166,7 @@ function kalendar() {
       if (!r.posledni || vytvoreno >= 40) { if (r.posledni) platne[r.id] = 1; return; }
       platne[r.id] = 1;
       const termin = pridejMesice(r.posledni, r.interval);
-      const klic = iso(termin) + '|' + dopredu + '|n2';
+      const klic = iso(termin) + '|' + dopredu + '|n3';
       if (mapa[r.id] && mapa[r.id].k === klic) return;
       if (mapa[r.id]) smaz(mapa[r.id].ids);
       const o = obj[r.objekt] || {};
@@ -179,10 +179,10 @@ function kalendar() {
       const ids = [];
       const pred = new Date(termin); pred.setDate(pred.getDate() - dopredu);
       if (termin < dnes) {
-        ids.push(udalost(dnes, kde + ' – po termínu: ' + r.nazev, popis));
+        ids.push(udalost(dnes, kde + ' – revize po termínu: ' + r.nazev + ' (konec ' + cz(termin) + ')', popis));
       } else {
-        ids.push(udalost(pred < dnes ? dnes : pred, kde + ' – objednat: ' + r.nazev + ' (do ' + cz(termin) + ')', popis));
-        ids.push(udalost(termin, kde + ' – dnes končí: ' + r.nazev, popis));
+        ids.push(udalost(pred < dnes ? dnes : pred, kde + ' – konec revize: ' + r.nazev + ' (' + cz(termin) + ')', popis));
+        ids.push(udalost(termin, kde + ' – dnes konec revize: ' + r.nazev, popis));
       }
       mapa[r.id] = {k: klic, ids: ids};
       vytvoreno += ids.length;
@@ -195,18 +195,25 @@ function kalendar() {
   }
 }
 
-// Každou hodinu: přejmenuje události ve starém tvaru (Objednat: revize – místo) a všem událostem revizí nastaví šalvějovou barvu.
+// Každou hodinu: převede názvy událostí revizí ze starších tvarů na „místo – konec revize: revize“ a nastaví jim šalvějovou barvu.
 function prejmenujStare() {
   const cal = CalendarApp.getDefaultCalendar();
   const od = new Date(); od.setFullYear(od.getFullYear() - 1);
   const doo = new Date(); doo.setFullYear(doo.getFullYear() + 10);
   const BARVA = CalendarApp.EventColor.PALE_GREEN;
+  const VZORY = [
+    [/^Objednat: (.+) – (.+)$/, m => m[2] + ' – konec revize: ' + m[1]],
+    [/^Objednat revizi: (.+) – (.+) \(do (.+)\)$/, m => m[2] + ' – konec revize: ' + m[1] + ' (' + m[3] + ')'],
+    [/^(.+) – objednat: (.+) \(do (.+)\)$/, m => m[1] + ' – konec revize: ' + m[2] + ' (' + m[3] + ')'],
+    [/^(.+) – objednat: (.+)$/, m => m[1] + ' – konec revize: ' + m[2]],
+    [/^(.+) – dnes končí: (.+)$/, m => m[1] + ' – dnes konec revize: ' + m[2]],
+    [/^(.+) – po termínu: (.+)$/, m => m[1] + ' – revize po termínu: ' + m[2]]
+  ];
   let n = 0, b = 0;
   cal.getEvents(od, doo).forEach(e => {
-    const t = e.getTitle();
-    const m = t.match(/^Objednat: (.+) – (.+)$/);
-    if (m) { e.setTitle(m[2] + ' – objednat: ' + m[1]); n++; }
-    if ((m || / – (objednat|dnes končí|po termínu): /.test(t)) && e.getColor() !== BARVA) { e.setColor(BARVA); b++; }
+    let t = e.getTitle();
+    for (const [re, f] of VZORY) { const m = t.match(re); if (m) { t = f(m); e.setTitle(t); n++; break; } }
+    if (/ – (konec revize|dnes konec revize|revize po termínu): /.test(t) && e.getColor() !== BARVA) { e.setColor(BARVA); b++; }
   });
   console.log('Přejmenováno: ' + n + ', obarveno: ' + b);
 }
