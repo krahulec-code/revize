@@ -157,6 +157,7 @@ function kalendar() {
       const k = new Date(z); k.setMinutes(15);
       const e = cal.createEvent(nazev, z, k, {description: popis});
       e.removeAllReminders(); e.addPopupReminder(0);
+      e.setColor(CalendarApp.EventColor.PALE_GREEN);
       return e.getId();
     };
     const platne = {};
@@ -194,15 +195,18 @@ function kalendar() {
   }
 }
 
-// Přejmenuje události vložené tlačítkem „Do kalendáře“ ze starších verzí aplikace (Objednat: revize – místo) na nový tvar (místo – objednat: revize).
+// Každou hodinu: přejmenuje události ve starém tvaru (Objednat: revize – místo) a všem událostem revizí nastaví šalvějovou barvu.
 function prejmenujStare() {
   const cal = CalendarApp.getDefaultCalendar();
   const od = new Date(); od.setFullYear(od.getFullYear() - 1);
   const doo = new Date(); doo.setFullYear(doo.getFullYear() + 10);
-  let n = 0;
+  const BARVA = CalendarApp.EventColor.PALE_GREEN;
+  let n = 0, b = 0;
   cal.getEvents(od, doo).forEach(e => {
-    const m = e.getTitle().match(/^Objednat: (.+) \u2013 (.+)$/);
-    if (m) { e.setTitle(m[2] + ' \u2013 objednat: ' + m[1]); n++; }
+    const t = e.getTitle();
+    const m = t.match(/^Objednat: (.+) – (.+)$/);
+    if (m) { e.setTitle(m[2] + ' – objednat: ' + m[1]); n++; }
+    if ((m || / – (objednat|dnes končí|po termínu): /.test(t)) && e.getColor() !== BARVA) { e.setColor(BARVA); b++; }
   });
-  console.log('Přejmenováno: ' + n);
+  console.log('Přejmenováno: ' + n + ', obarveno: ' + b);
 }
