@@ -188,7 +188,21 @@ function kalendar() {
     });
     Object.keys(mapa).forEach(id => { if (!platne[id]) { smaz(mapa[id].ids); delete mapa[id]; } });
     uloz(mapa, 'kalendar');
+    try { prejmenujStare(); } catch (err) { console.log(err); }
   } finally {
     zamek.releaseLock();
   }
+}
+
+// Přejmenuje události vložené tlačítkem „Do kalendáře“ ze starších verzí aplikace (Objednat: revize – místo) na nový tvar (místo – objednat: revize).
+function prejmenujStare() {
+  const cal = CalendarApp.getDefaultCalendar();
+  const od = new Date(); od.setFullYear(od.getFullYear() - 1);
+  const doo = new Date(); doo.setFullYear(doo.getFullYear() + 10);
+  let n = 0;
+  cal.getEvents(od, doo).forEach(e => {
+    const m = e.getTitle().match(/^Objednat: (.+) \u2013 (.+)$/);
+    if (m) { e.setTitle(m[2] + ' \u2013 objednat: ' + m[1]); n++; }
+  });
+  console.log('Přejmenováno: ' + n);
 }
