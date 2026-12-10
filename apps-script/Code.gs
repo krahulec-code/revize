@@ -165,7 +165,7 @@ function kalendar() {
       if (!r.posledni || vytvoreno >= 40) { if (r.posledni) platne[r.id] = 1; return; }
       platne[r.id] = 1;
       const termin = pridejMesice(r.posledni, r.interval);
-      const klic = iso(termin) + '|' + dopredu;
+      const klic = iso(termin) + '|' + dopredu + '|n2';
       if (mapa[r.id] && mapa[r.id].k === klic) return;
       if (mapa[r.id]) smaz(mapa[r.id].ids);
       const o = obj[r.objekt] || {};
@@ -178,10 +178,10 @@ function kalendar() {
       const ids = [];
       const pred = new Date(termin); pred.setDate(pred.getDate() - dopredu);
       if (termin < dnes) {
-        ids.push(udalost(dnes, 'Po termínu: ' + r.nazev + ' – ' + kde, popis));
+        ids.push(udalost(dnes, kde + ' – po termínu: ' + r.nazev, popis));
       } else {
-        ids.push(udalost(pred < dnes ? dnes : pred, 'Objednat revizi: ' + r.nazev + ' – ' + kde + ' (do ' + cz(termin) + ')', popis));
-        ids.push(udalost(termin, 'Dnes končí: ' + r.nazev + ' – ' + kde, popis));
+        ids.push(udalost(pred < dnes ? dnes : pred, kde + ' – objednat: ' + r.nazev + ' (do ' + cz(termin) + ')', popis));
+        ids.push(udalost(termin, kde + ' – dnes končí: ' + r.nazev, popis));
       }
       mapa[r.id] = {k: klic, ids: ids};
       vytvoreno += ids.length;
