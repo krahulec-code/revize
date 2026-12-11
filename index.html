@@ -194,7 +194,7 @@ function seedData() {
   const S = {objekty:[], revize:[]};
   const pk = c => 'praha-' + c.toLowerCase();
   S.objekty = [
-    {id:'praha', nazev:'Praha', jednotky:['2','3','4','5','6','7','8A','8B','9','10','11','12'].map(c => ({id:pk(c), nazev:'Byt ' + c, typ:'byt'}))},
+    {id:'praha', nazev:'Praha', jednotky:['2','3','4','5','6','7','8A','8B','9','10','11','12'].map(c => ({id:pk(c), nazev:'Byt ' + c, typ:'byt'})).concat([{id:'praha-sklep', nazev:'Sklep', typ:'np'}])},
     {id:'benesov', nazev:'Benešov', spolecne:false, jednotky:[
       {id:'benesov-np1', nazev:'Nebytový prostor 1', typ:'np'}, {id:'benesov-np2', nazev:'Nebytový prostor 2', typ:'np'},
       {id:'benesov-b1', nazev:'Byt 1', typ:'byt'}, {id:'benesov-b2', nazev:'Byt 2', typ:'byt'}]},
@@ -204,7 +204,7 @@ function seedData() {
     const t = TYPY.find(x => x.t === typ);
     S.revize.push({id: (jed || oid + '-dum') + '-' + klic, objekt:oid, jednotka:jed, typ, nazev: nazev || typ, interval:t.m, posledni:'', technik:'', misto:'', pozn:'', hist:[]});
   };
-  S.objekty[0].jednotky.forEach(b => {
+  S.objekty[0].jednotky.filter(j => j.typ === 'byt').forEach(b => {
     rev('praha', b.id, 'plynspot', 'Revize plynových spotřebičů v jednotce', 'Revize plynových spotřebičů');
     rev('praha', b.id, 'plynsoust', 'Revize plynové soustavy v jednotce', 'Revize plynové soustavy');
     rev('praha', b.id, 'spalin', 'Kontrola komína (spalinové cesty)', 'Kontrola spalinové cesty');
@@ -763,7 +763,7 @@ function openNastaveni() {
       <p class="hintx">Data jsou jen v tomhle telefonu. Záloha je soubor, který pošleš do jiného telefonu a tam ho načteš. Načtení přepíše, co v telefonu je.</p>
     </div>
     <div class="btns"><button class="pri" id="oS">Hotovo</button></div>
-    <p class="small" style="text-align:center">Verze 32</p>
+    <p class="small" style="text-align:center">Verze 33</p>
   `);
   $('sheet').querySelectorAll('[data-o]').forEach(b => b.onclick = () => openObjekt(obj(b.dataset.o)));
   $('oDir').onclick = openAdresar;
